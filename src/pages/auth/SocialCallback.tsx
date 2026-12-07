@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { verifySocialSession } from '@/lib/socialCallbackAuth';
 import { takeSocialLogin } from '@/lib/socialLogin';
 import { Button } from '@/components/ui/button';
 import { consumeAppAuthorization } from '@/lib/appAuthorizationReturn';
 
 import { tx } from "@/i18n/tx";
-export default function SocialCallback() {
-  const navigate = useNavigate();
+const openSignedInPage = (path: string) => window.location.replace(path);
+
+export default function SocialCallback({ onVerified = openSignedInPage }: { onVerified?: (path: string) => void }) {
   const [status, setStatus] = useState<'pending' | 'retry' | 'restart'>('pending');
   const pending = useRef<ReturnType<typeof takeSocialLogin> | null>(null);
   const exchange = useRef<Promise<void>>();
@@ -22,13 +22,11 @@ export default function SocialCallback() {
         pending.current = takeSocialLogin(url, sessionStorage);
       }
       if (Date.now() > pending.current.expiresAt) throw new Error('Sign-in state expired');
-      const { data, error } = await supabase.auth.setSession(pending.current.tokens);
-      if (error) throw error;
-      if (!data.session) throw new Error('Missing verified session');
+      await verifySocialSession(pending.current.tokens);
       pending.current = null;
     })();
     exchange.current.then(() => {
-      if (active) navigate(consumeAppAuthorization() || '/feed', { replace: true });
+      if (active) onVerified(consumeAppAuthorization() || '/feed');
     }).catch(error => {
       if (!active) return;
       if (pending.current && Date.now() <= pending.current.expiresAt && isAuthRetryableFetchError(error)) {
@@ -39,7 +37,7 @@ export default function SocialCallback() {
       }
     });
     return () => { active = false; };
-  }, [navigate, status]);
+  }, [onVerified, status]);
   const retry = () => {
     exchange.current = undefined;
     setStatus('pending');
@@ -48,6 +46,6 @@ export default function SocialCallback() {
     <h1 className="text-xl font-semibold">{tx("ui.socialCallback.loggaInPaNolto")}</h1>
     {status === 'pending' && <p role="status">{tx("ui.socialCallback.slutforInloggningen")}</p>}
     {status === 'retry' && <><p role="alert">{tx("ui.socialCallback.verificationUnavailable")}</p><Button onClick={retry}>{tx("ui.socialCallback.forsokIgen")}</Button></>}
-    {status === 'restart' && <><p role="alert">{tx("ui.socialCallback.inloggningenKundeInteSlutforas")}</p><Button asChild><Link to="/auth">{tx("ui.socialCallback.forsokIgen")}</Link></Button></>}
+    {status === 'restart' && <><p role="alert">{tx("ui.socialCallback.inloggningenKundeInteSlutforas")}</p><Button asChild><a href="/auth">{tx("ui.socialCallback.forsokIgen")}</a></Button></>}
   </div></main>;
 }

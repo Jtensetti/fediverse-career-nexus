@@ -21,7 +21,8 @@ globalThis.authTestTranslate = (key, options) => {
   return value;
 };
 const mocks = {
-  '@/lib/supabase': 'export const supabase = {functions:{invoke:(...args)=>globalThis.authTestBackend.invoke(...args)}, auth:{signInWithPassword:(...args)=>globalThis.authTestBackend.signIn(...args), setSession:(...args)=>globalThis.authTestBackend.setSession(...args)}, rpc: async()=>({data:true})};',
+  '@/lib/supabase': 'export const supabase = {functions:{invoke:(...args)=>globalThis.authTestBackend.invoke(...args)}, auth:{signInWithPassword:(...args)=>globalThis.authTestBackend.signIn(...args)}, rpc: async()=>({data:true})};',
+  '@/lib/socialCallbackAuth': 'export const verifySocialSession = (...args) => globalThis.authTestBackend.verifySocialSession(...args);',
   '@/contexts/AuthContext': 'export const useAuth = () => globalThis.authTestSession;',
   '@/services/social/referralService': 'export const processReferralCode = async()=>{};',
   '@/lib/appAuthorizationReturn': 'export const consumeAppAuthorization = ()=>{globalThis.authConsentReads++;return null;};',
@@ -55,7 +56,7 @@ const React = await import('react');
 globalThis.authTestReact = React;
 globalThis.authTestRenderTrans = props => React.createElement(RealTrans, { ...props, i18n: authI18n });
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, Routes, Route, useLocation, useNavigate } = await import('react-router-dom');
+const { MemoryRouter, useLocation, useNavigate } = await import('react-router-dom');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { AuthRetryableFetchError } = await import('@supabase/supabase-js');
 const { default: SocialCallback } = await import('../src/pages/auth/SocialCallback.tsx');
@@ -229,23 +230,20 @@ test('a transient session verification failure can be retried after consent in t
   dom.reconfigure({ url: 'https://nolto.social/auth/social/callback?flow=' + flow + '#access_token=test-access&refresh_token=test-refresh' });
   sessionStorage.setItem('nolto-social-login', JSON.stringify({ flow, createdAt: Date.now() }));
   const attempts = [];
-  globalThis.authTestBackend.setSession = async tokens => {
+  globalThis.authTestBackend.verifySocialSession = async tokens => {
     attempts.push(tokens);
-    if (attempts.length === 1) return { error: new AuthRetryableFetchError('offline', 0) };
-    return { data: { session: { user: { id: 'example' } } }, error: null };
+    if (attempts.length === 1) throw new AuthRetryableFetchError('offline', 0);
   };
   const root = createRoot(document.getElementById('root'));
   t.after(async () => { await React.act(async () => root.unmount()); dom.reconfigure({ url: 'https://nolto.social/auth' }); });
-  const el = React.createElement;
-  await React.act(async () => root.render(el(React.StrictMode, null,
-    el(MemoryRouter, { initialEntries: ['/auth/social/callback'] }, el(Routes, null,
-      el(Route, { path: '/auth/social/callback', element: el(SocialCallback) }),
-      el(Route, { path: '/feed', element: el('main', null, 'Feed') }))))));
+  const destinations = [];
+  await React.act(async () => root.render(React.createElement(React.StrictMode, null,
+    React.createElement(SocialCallback, { onVerified: path => destinations.push(path) }))));
   assert.equal(window.location.href, 'https://nolto.social/auth/social/callback');
   assert.equal(sessionStorage.getItem('nolto-social-login'), null);
   assert.equal(attempts.length, 1);
   assert.match(document.querySelector('[role="alert"]').textContent, /verifiera inloggningen/);
   await React.act(async () => document.querySelector('button').click());
-  assert.equal(document.querySelector('main').textContent, 'Feed');
+  assert.deepEqual(destinations, ['/feed']);
   assert.deepEqual(attempts, Array(2).fill({ access_token: 'test-access', refresh_token: 'test-refresh' }));
 });

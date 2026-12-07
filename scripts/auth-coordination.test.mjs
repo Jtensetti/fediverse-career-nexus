@@ -8,6 +8,7 @@ import { JSDOM } from 'jsdom';
 // Exercise the real application client and installed SDK. Only the HTTP boundary
 // is synthetic; a broken Web Locks API must never block this client's auth work.
 const sourceUrl = new URL('../src/lib/supabase.ts', import.meta.url);
+const callbackUrl = new URL('../src/lib/socialCallbackAuth.ts', import.meta.url);
 let sequence = 0;
 registerHooks({
   resolve(specifier, context, next) {
@@ -15,9 +16,9 @@ registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
-    if (url.split('?')[0] === sourceUrl.href) {
+    if ([sourceUrl.href, callbackUrl.href].includes(url.split('?')[0])) {
       const api = 'https://auth-regression-' + new URL(url).searchParams.get('fixture') + '.supabase.co';
-      const source = readFileSync(sourceUrl, 'utf8')
+      const source = readFileSync(new URL(url.split('?')[0]), 'utf8')
         .replaceAll('import.meta.env.VITE_SUPABASE_URL', JSON.stringify(api))
         .replaceAll('import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY', '"synthetic-public-key"');
       return { format: 'module', shortCircuit: true, source: ts.transpileModule(source, {
@@ -84,12 +85,19 @@ async function fixture(t, path = '/auth') {
       else delete globalThis[name];
     }
   });
-  const { supabase } = await import(sourceUrl.href + '?fixture=' + id);
-  clients.push(supabase);
-  const initialized = await supabase.auth.initialize();
-  assert.equal(initialized.error, null, 'client initialization must succeed with unavailable Web Locks');
+  async function openApp() {
+    const { supabase } = await import(sourceUrl.href + '?fixture=' + id);
+    clients.push(supabase);
+    const initialized = await supabase.auth.initialize();
+    assert.equal(initialized.error, null);
+    return supabase;
+  }
+  const callback = dom.window.location.pathname === '/auth/social/callback';
+  const client = callback ? null : await openApp();
+  const { verifySocialSession } = await import(callbackUrl.href + '?fixture=' + id);
   return {
-    client: supabase, api, requests, storage: dom.window.localStorage,
+    client, api, requests, storage: dom.window.localStorage, verifySocialSession,
+    openFeed: async () => { dom.reconfigure({ url: 'https://app.example.test/feed' }); return openApp(); },
     setFetch: handler => { fetcher = handler; },
     store: value => dom.window.localStorage.setItem(storageKey, JSON.stringify(value)),
     read: () => JSON.parse(dom.window.localStorage.getItem(storageKey)),
@@ -194,7 +202,7 @@ test('managed social callback still requires explicit token validation before a 
   const f = await fixture(t, '/auth/social/callback#access_token=' + tokens.access_token + '&refresh_token=' + tokens.refresh_token);
   assert.equal(f.read(), null);
   assert.equal(f.requests.length, 0, 'SDK must not consume the fragment before SocialCallback validates browser state');
-  assert.equal((await f.client.auth.setSession(tokens)).error, null);
+  await f.verifySocialSession(tokens);
   assert.equal(f.requests[0].url, f.api + '/auth/v1/user');
   assert.equal(f.read().access_token, tokens.access_token);
   f.assertNoLocks();
@@ -211,7 +219,7 @@ test('social session validation retries a temporary outage and requires a succes
     attempts++;
     return attempts === 1 ? json({ message: 'Temporarily unavailable' }, 503) : json(user);
   });
-  assert.equal((await f.client.auth.setSession(tokens)).error, null);
+  await f.verifySocialSession(tokens);
   assert.equal(attempts, 2);
   assert.equal(f.read().user.id, user.id);
 });
@@ -219,7 +227,33 @@ test('social session validation retries a temporary outage and requires a succes
 test('a rejected social token does not trigger a retry or establish a session', async t => {
   const f = await fixture(t, '/auth/social/callback');
   f.setFetch(async () => json({ message: 'Invalid token' }, 401));
-  assert.equal((await f.client.auth.setSession(session('rejected'))).error.status, 401);
+  await assert.rejects(f.verifySocialSession(session('rejected')), { status: 401 });
   assert.equal(f.requests.length, 1);
   assert.equal(f.read(), null);
+});
+
+test('a fresh consent return verifies before restoring an expired prior login', { timeout: 5000 }, async t => {
+  const f = await fixture(t, '/auth/social/callback');
+  const previous = session('old', Math.floor(Date.now() / 1000) - 300);
+  const fresh = session('new');
+  f.store(previous);
+  f.setFetch(async (url, request) => {
+    assert.equal(url.pathname, '/auth/v1/user', 'old refresh must not delay new sign-in');
+    assert.equal(request.headers.get('authorization'), 'Bearer ' + fresh.access_token);
+    return json(user);
+  });
+  await f.verifySocialSession(fresh);
+  assert.equal(f.requests.length, 1);
+  const app = await f.openFeed();
+  assert.equal((await app.auth.getSession()).data.session.access_token, fresh.access_token);
+});
+
+test('a declined callback credential preserves the prior browser session', async t => {
+  const f = await fixture(t, '/auth/social/callback');
+  const previous = session('previous');
+  f.store(previous);
+  f.setFetch(async () => json({ message: 'Invalid token' }, 401));
+  await assert.rejects(f.verifySocialSession(session('declined')), { status: 401 });
+  assert.equal(f.read().access_token, previous.access_token);
+  assert.equal(f.requests.length, 1);
 });
