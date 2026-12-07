@@ -3385,6 +3385,7 @@
       "updateFailed": "No se ha podido cambiar la contraseña. Comprueba que tenga al menos 12 caracteres. Solicita un enlace nuevo si el anterior ha caducado."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto no ha podido verificar tu inicio de sesión. Puedes volver a intentarlo aquí.",
       "loggaInPaNolto": "Iniciar sesión en Nolto",
       "inloggningenKundeInteSlutforas": "No se pudo completar el inicio de sesión. Inténtalo de nuevo en el mismo navegador.",
       "forsokIgen": "Intentar de nuevo",

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createLovableAuth } from '@lovable.dev/cloud-auth-js';
-import { enabledSocialProviders, SOCIAL_LOGIN_STORAGE, type SocialProvider } from '@/lib/socialLogin';
+import { enabledSocialProviders, socialProvidersForPage, SOCIAL_LOGIN_STORAGE, type SocialProvider } from '@/lib/socialLogin';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Loader2 } from 'lucide-react';
@@ -18,17 +18,27 @@ export default function SocialSignIn({ chooser = false }: { chooser?: boolean })
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { data: providers, isLoading, isError, refetch } = useQuery({
-    queryKey: ['social-auth-providers'], staleTime: 60000, retry: false,
+  const { data: configured, isLoading, isError, refetch } = useQuery({
+    queryKey: ['social-auth-providers'], staleTime: 60000, retry: 1,
     queryFn: async () => {
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw new Error('Sign-in settings unavailable');
-      const result = await response.json();
-      return enabledSocialProviders(result.external);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      try {
+        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
+          headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Sign-in settings unavailable');
+        const settings = await response.json();
+        if (!settings?.external || typeof settings.external !== 'object' || Array.isArray(settings.external)) {
+          throw new Error('Missing provider settings');
+        }
+        return enabledSocialProviders(settings.external);
+      } finally {
+        clearTimeout(timeout);
+      }
     },
   });
+  const providers = socialProvidersForPage(configured, window.location.origin);
   const start = async (provider: SocialProvider) => {
     if (busy) return;
     setBusy(true); setError('');
@@ -40,18 +50,18 @@ export default function SocialSignIn({ chooser = false }: { chooser?: boolean })
       if (result.error || !result.redirected) throw result.error || new Error('Expected managed sign-in redirect');
     } catch { setError(t('auth.socialFailed')); setBusy(false); }
   };
-  if (!chooser && !providers?.length) return null;
+  if (!chooser && !providers.length) return null;
   if (window.self !== window.top) return <a className="block text-center underline" href="https://nolto.social/auth" target="_blank" rel="noopener noreferrer">{t('auth.socialOpenNolto')}</a>;
-  if (isLoading) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t('common.loading')}</p>;
-  if (!providers?.length && !isError) return null;
+  if (!providers.length && isLoading) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t('common.loading')}</p>;
+  if (!providers.length && !isError) return null;
   return <section className="space-y-3">
-    <div className={chooser ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>{providers?.map(provider => <Button key={provider} type="button" variant="outline" disabled={busy} onClick={() => void start(provider)}
+    <div className={chooser ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>{providers.map(provider => <Button key={provider} type="button" variant="outline" disabled={busy} onClick={() => void start(provider)}
       className={chooser ? 'h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-4 py-3 text-left whitespace-normal' : undefined}>
       {chooser && <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-lg font-semibold"><ProviderIcon provider={provider} /></span>}
       <span className={chooser ? 'flex-1' : undefined}>{t('auth.socialContinue', { provider: PROVIDER_NAMES[provider] })}</span>
       {chooser && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
     </Button>)}</div>
-    {chooser && isError && <p role="status" className="text-xs text-muted-foreground">{t('auth.socialUnavailable')} <button type="button" onClick={() => void refetch()} className="underline">{t('common.retry')}</button></p>}
+    {chooser && !providers.length && isError && <p role="status" className="text-xs text-muted-foreground">{t('auth.socialUnavailable')} <button type="button" onClick={() => void refetch()} className="underline">{t('common.retry')}</button></p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </section>;
 }

@@ -3385,6 +3385,7 @@
       "updateFailed": "Could not change the password. Make sure it has at least 12 characters. Request a new link if the old one has expired."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto couldn’t verify your sign-in just now. You can try again here.",
       "loggaInPaNolto": "Log in to Nolto",
       "inloggningenKundeInteSlutforas": "Login could not be completed. Please try again in the same browser.",
       "forsokIgen": "Try again",

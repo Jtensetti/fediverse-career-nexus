@@ -3385,6 +3385,7 @@
       "updateFailed": "パスワードを変更できませんでした。12文字以上であることを確認してください。リンクの有効期限が切れている場合は、新しいリンクをリクエストしてください。"
     },
     "socialCallback": {
+      "verificationUnavailable": "現在、Nolto はログインを確認できません。ここでもう一度お試しください。",
       "loggaInPaNolto": "Noltoにログイン",
       "inloggningenKundeInteSlutforas": "ログインを完了できませんでした。同じブラウザでもう一度お試しください。",
       "forsokIgen": "もう一度お試しください",

@@ -199,3 +199,27 @@ test('managed social callback still requires explicit token validation before a 
   assert.equal(f.read().access_token, tokens.access_token);
   f.assertNoLocks();
 });
+
+test('social session validation retries a temporary outage and requires a successful user response', async t => {
+  const tokens = session('retry');
+  const f = await fixture(t, '/auth/social/callback');
+  let attempts = 0;
+  f.setFetch(async (url, request) => {
+    assert.equal(url.pathname, '/auth/v1/user');
+    assert.equal(request.method, 'GET');
+    assert.equal(request.headers.get('authorization'), 'Bearer ' + tokens.access_token);
+    attempts++;
+    return attempts === 1 ? json({ message: 'Temporarily unavailable' }, 503) : json(user);
+  });
+  assert.equal((await f.client.auth.setSession(tokens)).error, null);
+  assert.equal(attempts, 2);
+  assert.equal(f.read().user.id, user.id);
+});
+
+test('a rejected social token does not trigger a retry or establish a session', async t => {
+  const f = await fixture(t, '/auth/social/callback');
+  f.setFetch(async () => json({ message: 'Invalid token' }, 401));
+  assert.equal((await f.client.auth.setSession(session('rejected'))).error.status, 401);
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.read(), null);
+});

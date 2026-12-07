@@ -3385,6 +3385,7 @@
       "updateFailed": "Kunde inte ändra lösenordet. Kontrollera att det har minst 12 tecken. Begär en ny länk om den gamla har gått ut."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto kunde inte verifiera inloggningen just nu. Du kan försöka igen här.",
       "loggaInPaNolto": "Logga in på Nolto",
       "inloggningenKundeInteSlutforas": "Inloggningen kunde inte slutföras. Starta ett nytt försök i samma webbläsare.",
       "forsokIgen": "Försök igen",

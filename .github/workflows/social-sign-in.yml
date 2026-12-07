@@ -1,0 +1,43 @@
+name: Nolto social sign-in
+on:
+  pull_request:
+    paths:
+      - 'src/components/auth/SocialSignIn.tsx'
+      - 'src/pages/auth/SocialCallback.tsx'
+      - 'src/contexts/AuthContext.tsx'
+      - 'src/lib/socialLogin.ts'
+      - 'src/lib/supabase.ts'
+      - 'scripts/auth-*.test.mjs'
+      - 'scripts/social-login.test.mjs'
+      - 'scripts/check-social-sign-in.mjs'
+      - '.github/workflows/social-sign-in.yml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/social-login.test.mjs scripts/auth-journey.test.mjs scripts/auth-coordination.test.mjs
+  production:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: node scripts/check-social-sign-in.mjs
