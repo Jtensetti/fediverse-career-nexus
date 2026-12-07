@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const site = 'https://nolto.social';
@@ -50,15 +50,31 @@ await Promise.all([
     assert.equal(external.google, true, 'Google is disabled');
     assert.equal(external.apple, true, 'Apple is disabled');
   }),
+  check('Public database read', async () => {
+    // The sign-in page reads site alerts. A zero-row query exercises PostgREST
+    // and its database connection without collecting any records.
+    const url = new URL('/rest/v1/site_alerts?select=id&limit=0', backend.url);
+    const response = await request(url, { headers: { Origin: site, apikey: backend.publishableKey } });
+    assert.equal(response.status, 200);
+    const rows = await response.json();
+    assert.ok(Array.isArray(rows) && rows.length === 0, 'Expected an empty database result');
+  }),
   ...['google', 'apple'].map(provider => check(`${provider} sign-in redirect`, async () => {
+    const callback = new URL('/auth/social/callback', site);
+    callback.searchParams.set('flow', randomBytes(32).toString('hex'));
+    const state = randomBytes(16).toString('hex');
     const url = new URL('/~oauth/initiate', site);
-    url.search = new URLSearchParams({ provider, redirect_uri: site + '/auth/social/callback', state: randomUUID() });
+    url.search = new URLSearchParams({ provider, redirect_uri: callback.href, state });
     const response = await request(url);
     assert.ok([302, 303, 307, 308].includes(response.status), `HTTP ${response.status}`);
     const destination = new URL(response.headers.get('location') ?? '', site);
     const providerOrigin = provider === 'google' ? 'https://accounts.google.com' : 'https://appleid.apple.com';
     assert.ok(['https://oauth.lovable.app', providerOrigin].includes(destination.origin), 'Unexpected sign-in destination');
     assert.equal(destination.searchParams.has('error'), false, 'Provider returned an error');
+    if (destination.origin === 'https://oauth.lovable.app') {
+      assert.ok(destination.searchParams.get('redirect_uri') === callback.href, 'Broker lost the per-tab return address');
+      assert.ok(destination.searchParams.get('state') === state, 'Broker lost the request state');
+    }
     // Stop before the external sign-in or consent page.
     await response.body?.cancel();
   })),
