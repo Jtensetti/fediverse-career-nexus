@@ -1,5 +1,16 @@
 export const SOCIAL_LOGIN_STORAGE = 'nolto-social-login';
 
+const socialProviders = ['google', 'apple', 'microsoft'] as const;
+export type SocialProvider = typeof socialProviders[number];
+
+export function enabledSocialProviders(external?: Record<string, unknown> | null): SocialProvider[] {
+  return socialProviders.filter(provider => {
+    // Supabase names the Microsoft provider azure. The Lovable broker accepts microsoft.
+    const enabled = provider === 'microsoft' ? external?.microsoft ?? external?.azure : external?.[provider];
+    return enabled === true;
+  });
+}
+
 export function readSocialLogin(raw: string | null, flow: string | null, hash: string, now = Date.now()) {
   if (!raw || !flow) throw new Error('Sign-in state missing');
   const saved = JSON.parse(raw) as { flow?: string; createdAt?: number };

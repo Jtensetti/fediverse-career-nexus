@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSocialLogin } from '../src/lib/socialLogin.ts';
+import { enabledSocialProviders, readSocialLogin } from '../src/lib/socialLogin.ts';
+
+test('only enabled social providers are offered with the names used by the login broker', () => {
+  assert.deepEqual(enabledSocialProviders({ google: true, apple: true, azure: false }), ['google', 'apple']);
+  assert.deepEqual(enabledSocialProviders({ google: true, azure: true }), ['google', 'microsoft']);
+  assert.deepEqual(enabledSocialProviders({ microsoft: true, azure: false }), ['microsoft']);
+  assert.deepEqual(enabledSocialProviders({ microsoft: false, azure: true }), []);
+  assert.deepEqual(enabledSocialProviders({ azure: 'true', google: false }), []);
+  assert.deepEqual(enabledSocialProviders(null), []);
+});
 
 test('managed sign-in callback requires the starting browser, fresh state and an unambiguous token pair', () => {
   const now = 1000000, flow = 'a'.repeat(64), raw = JSON.stringify({ flow, createdAt: now });
