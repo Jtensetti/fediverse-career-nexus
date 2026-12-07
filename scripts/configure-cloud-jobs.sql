@@ -16,12 +16,18 @@ SELECT cron.schedule('nolto-privacy-maintenance','* * * * *',$job$
 $job$);
 -- The delivery worker visits every partition when none is specified. Calling it
 -- directly avoids the legacy coordinator's 16 extra invocations and false success summary.
+-- Leave eligibility and recovery to the worker. Skip the HTTP call only when
+-- there are no unfinished deliveries in any partition.
 SELECT cron.schedule('nolto-federation-delivery','* * * * *',$job$
   SELECT net.http_post(
     url := (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name='nolto_backend_url') || '/functions/v1/federation',
     headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer ' ||
       (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name='nolto_scheduler_service_role')),
-    body := '{"limit":5}'::jsonb, timeout_milliseconds := 60000);
+    body := '{"limit":5}'::jsonb, timeout_milliseconds := 60000)
+  WHERE EXISTS (
+    SELECT 1 FROM public.federation_queue_partitioned
+    WHERE status IN ('pending', 'retry', 'processing')
+  );
 $job$);
 SELECT cron.schedule('federation-cleanup-hourly','0 * * * *',$job$
   SELECT net.http_post(
