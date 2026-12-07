@@ -3385,6 +3385,7 @@
       "updateFailed": "Impossible de modifier le mot de passe. Vérifiez qu’il contient au moins 12 caractères. Demandez un nouveau lien si l’ancien a expiré."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto n’a pas pu vérifier votre connexion pour le moment. Vous pouvez réessayer ici.",
       "loggaInPaNolto": "Se connecter à Nolto",
       "inloggningenKundeInteSlutforas": "La connexion n'a pas pu être finalisée. Veuillez réessayer dans le même navigateur.",
       "forsokIgen": "Réessayer",

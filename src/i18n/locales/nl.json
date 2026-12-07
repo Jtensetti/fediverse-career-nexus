@@ -3385,6 +3385,7 @@
       "updateFailed": "Het wachtwoord kon niet worden gewijzigd. Gebruik minimaal 12 tekens. Vraag een nieuwe link aan als de oude is verlopen."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto kon je aanmelding op dit moment niet verifiëren. Je kunt het hier opnieuw proberen.",
       "loggaInPaNolto": "Inloggen bij Nolto",
       "inloggningenKundeInteSlutforas": "Inloggen kon niet worden voltooid. Probeer het opnieuw in dezelfde browser.",
       "forsokIgen": "Probeer opnieuw",

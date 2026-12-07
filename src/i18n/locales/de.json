@@ -3385,6 +3385,7 @@
       "updateFailed": "Das Passwort konnte nicht geändert werden. Es muss mindestens 12 Zeichen enthalten. Fordern Sie einen neuen Link an, falls der bisherige abgelaufen ist."
     },
     "socialCallback": {
+      "verificationUnavailable": "Nolto konnte deine Anmeldung gerade nicht bestätigen. Du kannst es hier erneut versuchen.",
       "loggaInPaNolto": "Bei Nolto anmelden",
       "inloggningenKundeInteSlutforas": "Login konnte nicht abgeschlossen werden. Bitte versuchen Sie es im selben Browser erneut.",
       "forsokIgen": "Erneut versuchen",
