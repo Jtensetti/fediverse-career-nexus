@@ -19,40 +19,30 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { challengeAndVerify } from "@/services/auth/mfaService";
 import MFARecoveryDialog from "./MFARecoveryDialog";
-import { supabase } from "@/lib/supabase";
 
 interface MFAVerifyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   factorId: string;
-  onSuccess: () => void;
-  onCancel?: () => void;
+  attemptedEmail: string | null;
 }
 
 export default function MFAVerifyDialog({ 
   open, 
   onOpenChange, 
   factorId, 
-  onSuccess,
-  onCancel 
+  attemptedEmail,
 }: MFAVerifyDialogProps) {
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const [attemptedEmail, setAttemptedEmail] = useState<string | null>(null);
 
-  // Reset state when dialog opens/closes; capture the attempted login email silently
   useEffect(() => {
     if (open) {
       setCode("");
       setError(null);
-      // Capture the email of the user who just authenticated with password
-      // but hasn't completed MFA yet — useful for admin verification.
-      supabase.auth.getUser().then(({ data }) => {
-        setAttemptedEmail(data.user?.email ?? null);
-      }).catch(() => setAttemptedEmail(null));
     }
   }, [open]);
 
@@ -65,18 +55,13 @@ export default function MFAVerifyDialog({
     try {
       await challengeAndVerify(factorId, code);
       toast.success(t("mfa.loginSuccess", "Verified successfully!"));
-      onSuccess();
+      // AuthProvider receives the upgraded session from MFA_CHALLENGE_VERIFIED.
     } catch (err: any) {
       setError(userFacingErrorMessage(err, "mfa.invalidCode"));
       setCode("");
     } finally {
       setIsVerifying(false);
     }
-  };
-
-  const handleCancel = () => {
-    onOpenChange(false);
-    onCancel?.();
   };
 
   // Auto-submit when code is complete
@@ -147,7 +132,7 @@ export default function MFAVerifyDialog({
             </Button>
             <Button
               variant="ghost"
-              onClick={handleCancel}
+              onClick={() => onOpenChange(false)}
               disabled={isVerifying}
               className="w-full"
             >

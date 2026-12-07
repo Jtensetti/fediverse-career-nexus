@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </div>}
 
     {factorId && !recoveringMfa && <MFAVerifyDialog open={mfaPending} onOpenChange={open => { if (!open) void signOut(); }} factorId={factorId}
-      onSuccess={() => { setLoading(true); void verifySession(session, ++generation.current); }} onCancel={signOut} />}
+      attemptedEmail={session?.user.email ?? null} />}
   </AuthContext.Provider>;
 }
 export function useAuth() {

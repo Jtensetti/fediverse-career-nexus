@@ -13,17 +13,24 @@ const request = (url, options = {}) => fetch(url, {
   signal: AbortSignal.timeout(30000),
 });
 
-async function check(name, run) {
+async function check(name, run, maxLatencyMs = Infinity) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const start = Date.now();
     try {
       await run();
-      console.log(`PASS ${name} (${Date.now() - start} ms)`);
+      const elapsed = Date.now() - start;
+      if (elapsed > maxLatencyMs) {
+        console.error(`SLOW ${name} (${elapsed} ms, budget ${maxLatencyMs} ms)`);
+        process.exitCode = 1;
+      } else {
+        console.log(`PASS ${name} (${elapsed} ms)`);
+      }
       return;
     } catch (error) {
       console.error(`${name}, attempt ${attempt}: ${error.message}`);
-      if (attempt === 2) process.exitCode = 1;
-      else await delay(2000);
+      // A retry can document recovery, but cannot undo the wait users just saw.
+      if (attempt === 2 || Date.now() - start > maxLatencyMs) process.exitCode = 1;
+      if (attempt === 1) await delay(2000);
     }
   }
 }
@@ -33,7 +40,7 @@ await Promise.all([
     const response = await request(site + '/auth');
     assert.equal(response.status, 200);
     assert.match(await response.text(), /id=["']root["']/);
-  }),
+  }, 15000),
   check('Browser access to provider settings', async () => {
     const response = await request(settings, { method: 'OPTIONS', headers: {
       Origin: site, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'apikey',
@@ -58,7 +65,7 @@ await Promise.all([
     assert.equal(response.status, 200);
     const rows = await response.json();
     assert.ok(Array.isArray(rows) && rows.length === 0, 'Expected an empty database result');
-  }),
+  }, 15000),
   ...['google', 'apple'].map(provider => check(`${provider} sign-in redirect`, async () => {
     const callback = new URL('/auth/social/callback', site);
     callback.searchParams.set('flow', randomBytes(32).toString('hex'));
