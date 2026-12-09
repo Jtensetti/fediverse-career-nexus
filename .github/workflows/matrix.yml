@@ -21,6 +21,8 @@ jobs:
       - run: docker build -t nolto-matrix-test deploy/matrix
       - name: Load the homeserver and storage provider from the release image
         run: docker run --rm --entrypoint python nolto-matrix-test -c 'import synapse.app.homeserver, synapse.handlers.oidc, s3_storage_provider, psycopg2'
+      - name: Check the real container startup probes
+        run: docker run --rm --entrypoint python -v "$PWD/deploy/matrix/check-startup.py:/check-startup.py:ro" nolto-matrix-test /check-startup.py
       - name: Package the Worker and Element assets
         run: deploy/node_modules/.bin/wrangler deploy --dry-run --containers-rollout=none --config deploy/matrix/wrangler.jsonc
       - name: Export the tested Linux image

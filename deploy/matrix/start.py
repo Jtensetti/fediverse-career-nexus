@@ -19,7 +19,8 @@ def homeserver_config(domain, secrets, directory):
     return {
         "server_name": domain,
         "public_baseurl": api + "/",
-        "web_client_location": f"https://chat.{domain}/",
+        # Cloudflare probes the HTTP root before Synapse's health endpoint.
+        # Element is advertised in discovery so the root can redirect locally.
         "signing_key": secrets["signing_key"],
         "macaroon_secret_key": secrets["macaroon_secret"],
         "form_secret": secrets["form_secret"],
