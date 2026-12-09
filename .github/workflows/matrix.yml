@@ -23,3 +23,12 @@ jobs:
         run: docker run --rm --entrypoint python nolto-matrix-test -c 'import synapse.app.homeserver, synapse.handlers.oidc, s3_storage_provider, psycopg2'
       - name: Package the Worker and Element assets
         run: deploy/node_modules/.bin/wrangler deploy --dry-run --containers-rollout=none --config deploy/matrix/wrangler.jsonc
+      - name: Export the tested Linux image
+        run: docker image save nolto-matrix-test -o "$RUNNER_TEMP/nolto-matrix.tar"
+      - name: Keep the tested image for deployment
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nolto-matrix-image
+          path: ${{ runner.temp }}/nolto-matrix.tar
+          retention-days: 1
+          compression-level: 1
