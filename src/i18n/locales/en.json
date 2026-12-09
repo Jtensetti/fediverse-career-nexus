@@ -810,6 +810,12 @@
     "noneAvailableDescription": "Check back later for new opportunities."
   },
   "messages": {
+    "matrixTitle": "Chat on Matrix",
+    "matrixDescription": "Sign in with Nolto in our Matrix client, Element. Start an encrypted chat with a Matrix address, including one on another server. Your existing Nolto conversations stay in your regular inbox.",
+    "matrixRecipient": "Recipient’s Matrix address (optional)",
+    "matrixAddressHint": "Enter an address such as @alex:example.org.",
+    "matrixChat": "Open direct chat",
+    "matrixOpen": "Open Matrix",
     "title": "Messages",
     "newMessage": "New Message",
     "messages": "Messages",

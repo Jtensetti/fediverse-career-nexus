@@ -38,6 +38,7 @@ CI kontrollerar även beroenden, databasbehörigheter, migreringar, Docker-bygge
 ## Drift och utveckling
 
 - [Installera med Docker](docs/self-hosting.md). Containern innehåller webbappen; backend behövs separat.
+- [Driv en egen Matrix-server för Noltos meddelanden](deploy/matrix/README.md) med Cloudflare Containers, R2 och PostgreSQL i Supabase.
 - [Kvar inför lansering](docs/production-readiness.md) och [kontrollera federation](docs/federation-launch-checklist.md).
 - [Integritet, meddelanden och radering](docs/privacy-and-deletion.md).
 - [Moderering och Bluesky-inloggning](docs/moderation-and-atproto.md).

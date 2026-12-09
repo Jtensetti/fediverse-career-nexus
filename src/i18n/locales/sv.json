@@ -810,6 +810,12 @@
     "noneAvailableDescription": "Kom tillbaka senare för att se nya möjligheter."
   },
   "messages": {
+    "matrixTitle": "Chatta på Matrix",
+    "matrixDescription": "Logga in med Nolto i vår Matrix-klient Element. Där kan du starta en krypterad chatt med en Matrix-adress, även på en annan server. Dina tidigare Nolto-meddelanden finns kvar i den vanliga inkorgen.",
+    "matrixRecipient": "Mottagarens Matrix-adress (valfritt)",
+    "matrixAddressHint": "Ange en adress som @alex:example.org.",
+    "matrixChat": "Öppna direktchatt",
+    "matrixOpen": "Öppna Matrix",
     "title": "Meddelanden",
     "newMessage": "Nytt meddelande",
     "messages": "Meddelanden",

@@ -810,6 +810,12 @@
     "noneAvailableDescription": "Schauen Sie später wieder vorbei, um neue Möglichkeiten zu entdecken."
   },
   "messages": {
+    "matrixTitle": "Über Matrix chatten",
+    "matrixDescription": "Melde dich in unserem Matrix-Client Element mit Nolto an. Mit einer Matrix-Adresse kannst du einen verschlüsselten Chat beginnen, auch mit Personen auf anderen Servern. Deine bisherigen Nolto-Nachrichten findest du im gewohnten Posteingang.",
+    "matrixRecipient": "Matrix-Adresse des Empfängers (optional)",
+    "matrixAddressHint": "Gib eine Adresse wie @alex:example.org ein.",
+    "matrixChat": "Direktchat öffnen",
+    "matrixOpen": "Matrix öffnen",
     "title": "Nachrichten",
     "newMessage": "Neue Nachricht",
     "messages": "Nachrichten",

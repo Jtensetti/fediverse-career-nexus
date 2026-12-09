@@ -810,6 +810,12 @@
     "noneAvailableDescription": "新しい機会を探すには、しばらくしてからもう一度ご確認ください。"
   },
   "messages": {
+    "matrixTitle": "Matrix でチャット",
+    "matrixDescription": "Nolto アカウントで Matrix クライアントの Element にログインできます。Matrix アドレスを使えば、別のサーバーの相手とも暗号化チャットを始められます。これまでの Nolto の会話は通常の受信トレイで読めます。",
+    "matrixRecipient": "相手の Matrix アドレス（任意）",
+    "matrixAddressHint": "@alex:example.org のようなアドレスを入力してください。",
+    "matrixChat": "ダイレクトチャットを開く",
+    "matrixOpen": "Matrix を開く",
     "title": "メッセージ",
     "newMessage": "新しいメッセージ",
     "messages": "メッセージ",
