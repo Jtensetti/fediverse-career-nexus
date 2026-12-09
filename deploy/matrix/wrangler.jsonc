@@ -10,10 +10,11 @@
     { "pattern": "chat.nolto.social", "custom_domain": true },
     { "pattern": "nolto.social/.well-known/matrix/*", "zone_name": "nolto.social" }
   ],
-  "vars": { "NOLTO_DOMAIN": "nolto.social", "MATRIX_PUBLISHED": "false" },
+  "vars": { "NOLTO_DOMAIN": "nolto.social", "MATRIX_PUBLISHED": "true" },
   "secrets": { "required": ["MATRIX_SECRETS"] },
   "containers": [
-    { "class_name": "Synapse", "image": "./Dockerfile", "instance_type": "basic", "max_instances": 1 }
+    { "class_name": "Synapse", "image": "./Dockerfile", "instance_type": "basic", "max_instances": 1,
+      "constraints": { "regions": ["WEUR"] } }
   ],
   "durable_objects": { "bindings": [{ "name": "HOMESERVER", "class_name": "Synapse" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Synapse"] }],

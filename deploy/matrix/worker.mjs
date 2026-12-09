@@ -3,6 +3,7 @@ import { routeMatrix } from './routes.mjs';
 
 export class Synapse extends Container {
   defaultPort = 8008;
+  pingEndpoint = 'container/health';
   sleepAfter = '15m';
   enableInternet = true;
 

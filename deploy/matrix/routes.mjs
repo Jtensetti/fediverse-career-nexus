@@ -49,7 +49,10 @@ export async function routeMatrix(request, env, homeserver) {
   headers.set('X-Forwarded-Proto', 'https');
   const ip = request.headers.get('CF-Connecting-IP');
   if (ip) headers.set('X-Forwarded-For', ip);
-  const upstream = await homeserver().fetch(new Request(request, { headers, redirect: 'manual' }));
+  // Cloudflare terminates public TLS. Its internal container port accepts HTTP.
+  url.protocol = 'http:';
+  const internal = new Request(url, request);
+  const upstream = await homeserver().fetch(new Request(internal, { headers, redirect: 'manual' }));
   const response = new Response(upstream.body, upstream);
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('Referrer-Policy', 'no-referrer');

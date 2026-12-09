@@ -58,8 +58,14 @@ test('discovery and the Element config agree on the permanent identity and API o
 
 test('only the Matrix origin reaches the API and SSO, with the original body, cookies and redirects', async () => {
   let count = 0;
+  const requestedPaths = [];
   const container = () => ({ fetch: async req => {
     count++;
+    const internal = new URL(req.url);
+    assert.equal(internal.origin, 'http://matrix.nolto.test');
+    assert.equal(req.method, 'POST');
+    assert.equal(req.redirect, 'manual');
+    requestedPaths.push(internal.pathname + internal.search);
     assert.equal(req.headers.get('x-forwarded-proto'), 'https');
     assert.equal(req.headers.get('x-forwarded-for'), '192.0.2.1');
     assert.equal(req.headers.get('cf-container-target-port'), null);
@@ -67,7 +73,8 @@ test('only the Matrix origin reaches the API and SSO, with the original body, co
     assert.equal(await req.text(), 'test bytes');
     return new Response(null, { status: 302, headers: { Location: chat, 'Set-Cookie': 'oidc=; Max-Age=0' } });
   } });
-  for (const path of ['/_matrix/federation/v1/send/txn', '/_synapse/client/oidc/callback']) {
+  const paths = ['/_matrix/federation/v1/send/txn', '/_synapse/client/oidc/callback?state=test%2Fstate'];
+  for (const path of paths) {
     const result = await routeMatrix(new Request(api + path, { method: 'POST', body: 'test bytes',
       headers: { Cookie: 'oidc=state', 'CF-Connecting-IP': '192.0.2.1', 'X-Forwarded-For': 'ignored', 'cf-container-target-port': '9000' },
     }), env, container);
@@ -77,6 +84,7 @@ test('only the Matrix origin reaches the API and SSO, with the original body, co
     assert.match(result.headers.get('cache-control'), /no-store/);
   }
   assert.equal(count, 2);
+  assert.deepEqual(requestedPaths, paths);
   for (const target of [api + '/_synapse/admin/v1/users', api + '/', 'https://unrelated.test/_matrix/client/versions']) {
     assert.equal((await routeMatrix(new Request(target), env, noContainer)).status, 404);
   }

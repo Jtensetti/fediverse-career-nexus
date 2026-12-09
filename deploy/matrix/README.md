@@ -34,11 +34,13 @@ Under **Meddelanden → Matrix** kan en användare öppna sin Matrix-inkorg elle
 
 ## Aktivering och kontroll
 
-Grundinställningen `MATRIX_PUBLISHED=false` låter operatören prova servern direkt. Kontrollera `https://matrix.nolto.social/_matrix/client/versions`, `/_matrix/client/v3/login` och `/_matrix/key/v2/server`. Öppna sedan `https://chat.nolto.social` och använd två godkända testkonton för inloggning, en krypterad direktchatt och en bilaga. Starta om containern och kontrollera samma Matrix-ID, federationsnyckel, meddelande och bilaga. Säkerhetskopiera databasen med `pg_dump` och prova återläsning tillsammans med mediebucket och signeringsnyckel.
+Vid en ny installation eller återställning, sätt `MATRIX_PUBLISHED=false` före första driftsättningen. Det låter operatören prova servern direkt. Kontrollera `https://matrix.nolto.social/_matrix/client/versions`, `/_matrix/client/v3/login` och `/_matrix/key/v2/server`. Öppna sedan `https://chat.nolto.social` och använd två godkända testkonton för inloggning, en krypterad direktchatt och en bilaga. Starta om containern och kontrollera samma Matrix-ID, federationsnyckel, meddelande och bilaga. Säkerhetskopiera databasen med `pg_dump` och prova återläsning tillsammans med mediebucket och signeringsnyckel.
 
 Sätt `MATRIX_PUBLISHED` till `"true"` i `wrangler.jsonc` och driftsätt samma Worker igen. Kontrollera att båda discovery-adresserna ger JSON. Verifiera ett meddelande i båda riktningarna med en mottagare på en annan Matrix-server. Den publicerade servern får en hälsokontroll var femte minut så att federationsköer kan arbeta mellan besöken. När Noltos webbändring är publicerad visar inkorgen Matrix-fliken automatiskt.
 
 ## Förvaltning
+
+Noltos produktionscontainer körs i Cloudflares region `WEUR`. Serverns signeringsnyckel, sessionshemligheter och lösenord för databasrollen finns även i Supabase Vault under `nolto_matrix_server_identity_v1`. Återanvänd dessa värden när servern återställs. Om åtkomsten till R2 eller Noltos OAuth-klient behöver ersättas, använd samma mediebucket, behörighet och återanropsadress som vid installationen.
 
 Matrix har egna enheter, sessioner, återställningsnycklar och blockeringar. En återkallad Nolto-inloggning stoppar nästa SSO-inloggning. För att även stänga en användares befintliga Matrix-sessioner behöver operatören inaktivera Matrix-kontot i Synapse. Hantera därför också avstängnings- och raderingsärenden där. Synapses administrations-API är tillgängligt inifrån containern. Vid medieradering behöver motsvarande objekt och miniatyrer även rensas ur R2. S3-leverantören implementerar lagring och hämtning. Andra federerade servrar och redan anslutna klienter kan ha egna kopior.
 
