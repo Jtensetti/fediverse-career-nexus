@@ -7,4 +7,5 @@ apps
 scripts
 supabase
 docs
+deploy/matrix
 *.log

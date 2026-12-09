@@ -23,7 +23,7 @@ const references = new Map();
 const hardcoded = [];
 const TRANSLATORS = ['t', 'i18n.t', 'tx'];
 // Brand, protocol and product names are intentionally not translated.
-const LITERAL_ALLOW = /^(Nolto|Mastodon|Bluesky|ActivityPub|WebFinger|GitHub|LinkedIn|JSON|CSV|ZIP|MFA|GDPR|OK|URL|Google|Apple|TOTP|RSS|HTML|Markdown|Phanpy|Elk|Ivory|Tusky|IceCubes|AT Protocol|Nolto & Mastodon|Nolto\.social|nolto\.social|Center for Nonviolent Communication)$/;
+const LITERAL_ALLOW = /^(Nolto|Mastodon|Bluesky|Matrix|ActivityPub|WebFinger|GitHub|LinkedIn|JSON|CSV|ZIP|MFA|GDPR|OK|URL|Google|Apple|TOTP|RSS|HTML|Markdown|Phanpy|Elk|Ivory|Tusky|IceCubes|AT Protocol|Nolto & Mastodon|Nolto\.social|nolto\.social|Center for Nonviolent Communication)$/;
 function scan(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const file = join(directory, entry.name);

@@ -810,6 +810,12 @@
     "noneAvailableDescription": "Kom later terug voor nieuwe mogelijkheden."
   },
   "messages": {
+    "matrixTitle": "Chatten op Matrix",
+    "matrixDescription": "Meld je met Nolto aan bij onze Matrix-client Element. Met een Matrix-adres kun je een versleuteld gesprek beginnen, ook met iemand op een andere server. Je bestaande Nolto-gesprekken blijven in je vertrouwde inbox staan.",
+    "matrixRecipient": "Matrix-adres van de ontvanger (optioneel)",
+    "matrixAddressHint": "Voer een adres in zoals @alex:example.org.",
+    "matrixChat": "Privégesprek openen",
+    "matrixOpen": "Matrix openen",
     "title": "Berichten",
     "newMessage": "Nieuw bericht",
     "messages": "Berichten",

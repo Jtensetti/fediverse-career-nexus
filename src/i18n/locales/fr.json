@@ -810,6 +810,12 @@
     "noneAvailableDescription": "Revenez plus tard pour découvrir de nouvelles opportunités."
   },
   "messages": {
+    "matrixTitle": "Discuter sur Matrix",
+    "matrixDescription": "Connectez-vous avec Nolto dans notre client Matrix, Element. Vous pouvez lancer une discussion chiffrée avec une adresse Matrix, même sur un autre serveur. Vos conversations Nolto restent dans votre boîte de réception habituelle.",
+    "matrixRecipient": "Adresse Matrix du destinataire (facultatif)",
+    "matrixAddressHint": "Saisissez une adresse comme @alex:example.org.",
+    "matrixChat": "Ouvrir une discussion directe",
+    "matrixOpen": "Ouvrir Matrix",
     "title": "Messages",
     "newMessage": "Nouveau message",
     "messages": "Messages",

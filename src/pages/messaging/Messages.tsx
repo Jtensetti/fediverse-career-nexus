@@ -13,15 +13,17 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MessageRequestCard from '@/components/messaging/MessageRequestCard';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Users, MessageSquare, Inbox } from 'lucide-react';
+import { ExternalLink, Loader2, Users, MessageSquare, Inbox } from 'lucide-react';
 import { SEOHead } from '@/components/common/SEOHead';
 import EncryptedInbox from '@/components/messaging/EncryptedInbox';
+import { discoverMatrix, matrixChatLink } from '@/lib/matrixMessaging';
 
 import { tx } from "@/i18n/tx";
 export default function Messages() {
@@ -30,6 +32,17 @@ export default function Messages() {
   const { user, loading: authLoading } = useAuth();
   const currentUserId = user?.id || null;
   const [activeTab, setActiveTab] = useState('messages');
+  const [matrixRecipient, setMatrixRecipient] = useState('');
+  const { data: matrixClient } = useQuery({
+    queryKey: ['matrix-discovery'],
+    queryFn: ({ signal }) => discoverMatrix(window.location.hostname, signal),
+    enabled: !!currentUserId,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const matrixAvailable = !!currentUserId && !!matrixClient;
+  const selectedTab = activeTab === 'matrix' && !matrixAvailable ? 'messages' : activeTab;
+  const matrixLink = matrixClient && matrixChatLink(matrixClient, matrixRecipient);
 
   // Fetch conversations
   const { data: conversations, isLoading, error, refetch: refetchConversations } = useQuery({
@@ -74,14 +87,14 @@ export default function Messages() {
       <main className="flex-grow container max-w-4xl mx-auto px-4 py-10">
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-3xl font-bold">{t("messages.title")}</h1>
-          <Button asChild>
+          {selectedTab !== 'matrix' && <Button asChild>
             <Link to="/connections">{t("messages.newMessage")}</Link>
-          </Button>
+          </Button>}
         </div>
 
-        <EncryptedInbox />
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-6">
+        <div hidden={selectedTab === 'matrix'}><EncryptedInbox /></div>
+        <Tabs value={selectedTab} onValueChange={setActiveTab}>
+          <TabsList className="mb-6 h-auto max-w-full flex-wrap">
             <TabsTrigger value="messages" className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4" />
               {t("messages.messages")}
@@ -95,8 +108,36 @@ export default function Messages() {
                 </Badge>
               )}
             </TabsTrigger>
+            {matrixAvailable && (
+              <TabsTrigger value="matrix" translate="no">Matrix</TabsTrigger>
+            )}
           </TabsList>
 
+          {matrixAvailable && (
+            <TabsContent value="matrix">
+              <Card>
+                <CardContent className="space-y-4 p-6">
+                  <h2 className="text-xl font-semibold">{t('messages.matrixTitle')}</h2>
+                  <p className="max-w-prose text-muted-foreground">{t('messages.matrixDescription')}</p>
+                  <div className="max-w-sm space-y-2">
+                    <label className="text-sm font-medium" htmlFor="matrix-recipient">{t('messages.matrixRecipient')}</label>
+                    <Input id="matrix-recipient" value={matrixRecipient} onChange={event => setMatrixRecipient(event.target.value)}
+                      autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={255} placeholder="@alex:example.org"
+                      aria-invalid={!matrixLink} aria-describedby={matrixLink ? undefined : 'matrix-address-hint'} />
+                    {!matrixLink && <p id="matrix-address-hint" className="text-sm text-destructive">{t('messages.matrixAddressHint')}</p>}
+                  </div>
+                  {matrixLink ? (
+                    <Button asChild>
+                      <a href={matrixLink} target="_blank" rel="noopener noreferrer">
+                        {matrixRecipient.trim() ? t('messages.matrixChat') : t('messages.matrixOpen')}
+                        <ExternalLink aria-hidden="true" className="ml-2 h-4 w-4" />
+                      </a>
+                    </Button>
+                  ) : <Button disabled>{t('messages.matrixChat')}</Button>}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
           <TabsContent value="messages">
             {isLoading ? (
               <div className="space-y-4">

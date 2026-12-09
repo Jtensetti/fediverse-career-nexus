@@ -1,0 +1,23 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "nolto-matrix",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "matrix.nolto.social", "custom_domain": true },
+    { "pattern": "chat.nolto.social", "custom_domain": true },
+    { "pattern": "nolto.social/.well-known/matrix/*", "zone_name": "nolto.social" }
+  ],
+  "vars": { "NOLTO_DOMAIN": "nolto.social", "MATRIX_PUBLISHED": "false" },
+  "secrets": { "required": ["MATRIX_SECRETS"] },
+  "containers": [
+    { "class_name": "Synapse", "image": "./Dockerfile", "instance_type": "basic", "max_instances": 1 }
+  ],
+  "durable_objects": { "bindings": [{ "name": "HOMESERVER", "class_name": "Synapse" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Synapse"] }],
+  "assets": { "directory": "./element", "binding": "ELEMENT", "run_worker_first": true },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": false }
+}
