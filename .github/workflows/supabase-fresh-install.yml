@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - supabase/migrations/**
+      - drizzle/migrations/**
       - supabase/functions/**
       - supabase/config.toml
       - scripts/test-support/fresh-install/**
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - supabase/migrations/**
+      - drizzle/migrations/**
       - supabase/functions/**
       - supabase/config.toml
       - scripts/test-support/fresh-install/**
@@ -111,7 +113,7 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import { readdirSync } from 'node:fs';
+          import { readdirSync, readFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
           const files = readdirSync('supabase/migrations').filter(name => name.endsWith('.sql')).sort();
           const expected = files.map(name => {
@@ -125,6 +127,14 @@ jobs:
             'SELECT version FROM supabase_migrations.schema_migrations ORDER BY version'], { encoding: 'utf8' }).trim().split('\n');
           assert.deepEqual(actual, expected);
           console.log(`PASS: all ${expected.length} project migrations recorded by the real Supabase CLI.`);
+          // New Cloud-managed changes follow the unmodified historical chain.
+          const journal = JSON.parse(readFileSync('drizzle/migrations/meta/_journal.json', 'utf8'));
+          for (const { tag } of journal.entries) {
+            execFileSync('docker', ['exec', '-u', 'postgres', '-i', `supabase_db_${process.env.CI_PROJECT}`,
+              'psql', '-X', '-U', 'postgres', '-d', 'postgres', '--single-transaction', '-v', 'ON_ERROR_STOP=1'],
+              { input: readFileSync(`drizzle/migrations/${tag}.sql`), stdio: ['pipe', 'inherit', 'inherit'] });
+          }
+          console.log(`PASS: ${journal.entries.length} managed migrations replayed on real PostgreSQL.`);
           NODE
           docker exec -u postgres -e PGOPTIONS=-cnolto.fresh_install_guard=isolated-ci -i "supabase_db_$CI_PROJECT" \
             psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/test-support/fresh-install/assertions.sql

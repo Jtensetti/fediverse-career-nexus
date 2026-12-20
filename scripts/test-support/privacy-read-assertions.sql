@@ -1,0 +1,81 @@
+-- Disposable database only. No live accounts or email delivery.
+BEGIN;
+INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data) VALUES
+('d1000000-0000-4000-8000-000000000001','visibility-owner@example.invalid',now(),'{"preferred_username":"visibility_owner"}'),
+('d1000000-0000-4000-8000-000000000002','visibility-guest@example.invalid',now(),'{"preferred_username":"visibility_guest"}'),
+('d1000000-0000-4000-8000-000000000003','visibility-other@example.invalid',now(),'{"preferred_username":"visibility_other"}');
+INSERT INTO auth.sessions(id,user_id) VALUES
+('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001'),
+('d2000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000002'),
+('d2000000-0000-4000-8000-000000000003','d1000000-0000-4000-8000-000000000003');
+INSERT INTO public.events(id,user_id,title,start_date,visibility) VALUES
+('d3000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','Public',now()+interval '1 day','public'),
+('d3000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000001','Private',now()+interval '1 day','private'),
+('d3000000-0000-4000-8000-000000000003','d1000000-0000-4000-8000-000000000001','Connections',now()+interval '1 day','connections');
+INSERT INTO public.event_rsvps(event_id,user_id,status)
+SELECT id,'d1000000-0000-4000-8000-000000000002','attending' FROM public.events WHERE id::text LIKE 'd3000000-%';
+INSERT INTO public.starter_packs(id,creator_id,name,slug) VALUES
+('d4000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','Visibility pack','visibility-regression');
+INSERT INTO public.starter_pack_members(pack_id,user_id,added_by) VALUES
+('d4000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000001');
+INSERT INTO public.profile_section_visibility(user_id,section,visibility) VALUES
+('d1000000-0000-4000-8000-000000000001','experience','connections');
+
+SET test.role='anon'; SET test.uid=''; SET test.jwt='{}'; SET ROLE anon;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=1,'anonymous sees only public-event attendees');
+SELECT public.test_assert((SELECT count(*) FROM public.starter_pack_members WHERE pack_id='d4000000-0000-4000-8000-000000000001')=0,'signed-out visitors cannot enumerate pack members');
+SELECT public.test_assert((SELECT count(*) FROM public.starter_packs WHERE id='d4000000-0000-4000-8000-000000000001')=1,'public pack information remains available');
+RESET ROLE;
+
+SET test.role='authenticated'; SET test.uid='d1000000-0000-4000-8000-000000000003';
+SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000003","aal":"aal1"}'; SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=1,'unconnected and uninvited member sees only public attendees');
+SELECT public.test_assert((SELECT count(*) FROM public.starter_pack_members WHERE pack_id='d4000000-0000-4000-8000-000000000001')=1,'verified signed-in members can read pack membership');
+SELECT public.test_assert(NOT public.can_view_profile_section('d1000000-0000-4000-8000-000000000001','experience'),'unconnected member cannot read connections-only profile section');
+SELECT public.test_assert((SELECT visibility FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001' AND section='experience')='connections','current profile renderer can read the hidden-section choice');
+RESET ROLE;
+
+-- Rehearse the requested owner-only choice, then roll it back. The existing
+-- profile renderer defaults a missing choice to everyone, not to hidden.
+SAVEPOINT profile_choice_check;
+ALTER POLICY "Authenticated users can read all visibility settings" ON public.profile_section_visibility
+USING (user_id=(SELECT auth.uid()));
+SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001')=0,'owner-only rehearsal hides the choice from the viewer');
+SELECT public.test_assert(coalesce((SELECT visibility::text FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001' AND section='experience'),'everyone')='everyone','owner-only rehearsal would incorrectly show the section in the current renderer');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT profile_choice_check;
+
+SET test.uid='d1000000-0000-4000-8000-000000000001';
+SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000001","aal":"aal1"}'; SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=3,'event owner sees all own event attendees');
+INSERT INTO public.event_invitations(event_id,user_id) VALUES
+('d3000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000002');
+RESET ROLE;
+
+SET test.uid='d1000000-0000-4000-8000-000000000002';
+SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000002","aal":"aal1"}'; SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=2,'invitee sees private attendees but RSVP alone does not grant connections-event access');
+UPDATE public.event_rsvps SET status='maybe' WHERE event_id='d3000000-0000-4000-8000-000000000002' AND user_id=auth.uid();
+SELECT public.test_assert((SELECT status FROM public.event_rsvps WHERE event_id='d3000000-0000-4000-8000-000000000002')='maybe','visible-event RSVP updates still work');
+RESET ROLE;
+DELETE FROM public.event_invitations WHERE event_id='d3000000-0000-4000-8000-000000000002';
+INSERT INTO public.user_connections(user_id,connected_user_id,status) VALUES
+('d1000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000002','accepted');
+SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id='d3000000-0000-4000-8000-000000000002')=0,'revoked invitation hides even own RSVP');
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id='d3000000-0000-4000-8000-000000000003')=1,'accepted connection sees connection-event attendees');
+RESET ROLE;
+DELETE FROM public.user_connections WHERE user_id='d1000000-0000-4000-8000-000000000001' AND connected_user_id='d1000000-0000-4000-8000-000000000002';
+SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id='d3000000-0000-4000-8000-000000000003')=0,'removed connection hides attendees immediately');
+RESET ROLE;
+
+SET test.uid='d1000000-0000-4000-8000-000000000003'; SET test.jwt='{}'; SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.starter_pack_members WHERE pack_id='d4000000-0000-4000-8000-000000000001')=0,'unverified session cannot read pack members');
+RESET ROLE;
+UPDATE public.profiles SET deleted_at=now() WHERE id='d1000000-0000-4000-8000-000000000001';
+SET test.role='anon'; SET test.uid=''; SET test.jwt='{}'; SET ROLE anon;
+SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=0,'hidden event owner hides public attendees too');
+RESET ROLE;
+ROLLBACK;

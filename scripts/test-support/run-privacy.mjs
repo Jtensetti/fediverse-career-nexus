@@ -49,6 +49,13 @@ try {
     try { await db.exec(await readFile(new URL(name, migrationDirectory), 'utf8')); }
     catch (error) { throw new Error(`${name}: ${error.message}`); }
   }
+  // New managed changes follow the retained historical migration chain.
+  const managedDirectory = new URL('../../drizzle/migrations/', import.meta.url);
+  const journal = JSON.parse(await readFile(new URL('meta/_journal.json', managedDirectory), 'utf8'));
+  for (const { tag } of journal.entries) {
+    await db.exec(await readFile(new URL(`${tag}.sql`, managedDirectory), 'utf8'));
+  }
+  await db.exec(await readFile(new URL('./privacy-read-assertions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./mobile-push-assertions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./public-view-assertions.sql', import.meta.url), 'utf8'));
   await db.exec("SET nolto.fresh_install_guard='isolated-ci'");

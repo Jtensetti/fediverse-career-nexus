@@ -46,6 +46,17 @@ NOLTO_FRESH_INSTALL_TEST=1 PGHOST=127.0.0.1 PGUSER=postgres PGPASSWORD=… npm r
 
 For the real Supabase database named `postgres`, the workflow sets the test-only marker `nolto.fresh_install_guard=isolated-ci` through `docker exec` into the known disposable container. Without that marker or a `nolto_fresh_*` database name, `assertions.sql` refuses to run.
 
+## New managed Cloud migrations (20 December 2026)
+
+The managed Cloud migration tool now writes new changes under `drizzle/migrations`.
+Both isolated replay runners and the real-platform workflow apply those files in
+journal order after the unchanged historical `supabase/migrations` chain. Do not
+copy them into the historical directory or submit their SQL to Cloud again.
+The first managed migration gates event attendee reads by the visible parent
+event and limits starter-pack membership reads to authenticated sessions.
+`run-privacy.mjs` exercises those rules with synthetic fixtures, including
+invitation/connection revocation and the owner-only profile-settings safety check.
+
 ## Existing installations require separate review
 
 **Do not blindly run `supabase db push`, `db reset` or `migration repair` against an existing database.** Take a backup, compare its actual migration ledger and schema, and reconcile drift before an upgrade.

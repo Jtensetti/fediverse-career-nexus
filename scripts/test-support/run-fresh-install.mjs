@@ -8,7 +8,7 @@
 // (see docs/fresh-install.md). Requires NOLTO_FRESH_INSTALL_TEST=1 and a loopback/local-socket
 // PGHOST; all other libpq destination overrides are stripped (fresh-install/destination.mjs).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { childEnv } from './fresh-install/destination.mjs';
@@ -48,7 +48,14 @@ try {
     }
   }
   if (!failures) {
-    console.log(`PASS: ${selected.length} migrations replayed into an empty database.`);
+    const managedDirectory = join(root, 'drizzle/migrations');
+    const journal = JSON.parse(readFileSync(join(managedDirectory, 'meta/_journal.json'), 'utf8'));
+    for (const { tag } of journal.entries) {
+      const result = psql(['--single-transaction', '-f', join(managedDirectory, `${tag}.sql`)], db);
+      if (result.status !== 0) { failures++; console.error(`FAIL ${tag}\n${result.stderr.trim()}`); break; }
+    }
+    if (failures) throw new Error('Managed migration replay failed');
+    console.log(`PASS: ${selected.length} historical and ${journal.entries.length} managed migrations replayed into an empty database.`);
     for (const script of ['fresh-install/assertions.sql', 'article-author-assertions.sql']) {
       const checks = psql(['-f', join(root, 'scripts/test-support', script)], db);
       process.stdout.write(checks.stdout);

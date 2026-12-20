@@ -8,4 +8,7 @@ Open:
 - [ ] Default address for sign-in links still fediverse-career-newest.lovable.app. Waits on owner: Users -> Settings -> Advanced.
 - [ ] Re-measure after 24 h and 7 days: no I/O alert, no 504 on token requests, job history < 50 MB. Waits on time.
 - [ ] Real-account sign-in through each method, phone and desktop. Waits on owner.
-- [ ] 3 open security findings on read rules (starter_pack_members, profile_section_visibility, event_rsvps). Waits on owner decision: narrowing them changes what visitors can see.
+- [x] Event attendees: parent-event visibility enforced in Lovable Cloud; isolated tests cover anonymous, owner, invitee, revoked invitation and connections.
+- [ ] Profile privacy: stopped as requested. Owner-only settings would make the current profile renderer treat hidden sections as public; requires a permission-result display path before changing the read rule.
+- [x] Starter-pack member lists: signed-in members only in Lovable Cloud; isolated tests preserve public pack information and deny unverified sessions.
+- [ ] Existing dependency audit fails on high/critical advisories, including dependencies with no compatible fix. Not expanded into unrelated authentication/library upgrades in this privacy-rule task.
