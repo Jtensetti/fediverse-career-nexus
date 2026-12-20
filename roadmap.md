@@ -11,6 +11,7 @@ Open:
 - [ ] Re-measure after 24 h and 7 days: no I/O alert, no 504 on token requests, job history < 50 MB. Waits on time.
 - [ ] Real-account sign-in through each method, phone and desktop. Waits on owner.
 - [x] Event attendees: parent-event visibility enforced in Lovable Cloud; isolated tests cover anonymous, owner, invitee, revoked invitation and connections.
-- [ ] Profile privacy: stopped as requested. Owner-only settings would make the current profile renderer treat hidden sections as public; requires a permission-result display path before changing the read rule.
+- [x] Profile privacy: choices are owner-only in Lovable Cloud (2026-12-20); the profile page shows sections from the server's yes/no per section, live on nolto.social before the rule changed; isolated tests cover visitor, signed-out and owner.
+- [ ] Re-check database pressure 21 and 27 December: no Disk IO alert after 2026-12-20 08:37 UTC (report in Files, database-check-2026-12-20). Waits on time.
 - [x] Starter-pack member lists: signed-in members only in Lovable Cloud; isolated tests preserve public pack information and deny unverified sessions.
 - [ ] Existing dependency audit fails on high/critical advisories, including dependencies with no compatible fix. Not expanded into unrelated authentication/library upgrades in this privacy-rule task.

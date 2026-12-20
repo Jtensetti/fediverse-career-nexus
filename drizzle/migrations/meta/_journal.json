@@ -8,6 +8,13 @@
       "when": 1797757376268,
       "tag": "0000_event_attendees_and_pack_member_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797771545820,
+      "tag": "0001_owner_only_profile_privacy_choices",
+      "breakpoints": true
     }
   ]
 }
