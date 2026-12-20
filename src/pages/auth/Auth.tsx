@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { useAuth } from "@/contexts/AuthContext";
 import { processReferralCode } from "@/services/social/referralService";
 import { Globe, Loader2, ArrowLeft, CheckCircle, Mail, Cloud, ChevronRight } from "lucide-react";
@@ -338,7 +339,9 @@ export default function AuthPage() {
 
       // AuthProvider owns the single MFA challenge and releases user only after verification.
     } catch (error: any) {
-      setFormError(t(error?.code === "email_not_confirmed" ? "auth.emailNotConfirmed"
+      // A service that cannot be reached is not a rejected password: say so and keep what was typed.
+      setFormError(t(isAuthRetryableFetchError(error) ? "auth.signInUnavailable"
+        : error?.code === "email_not_confirmed" ? "auth.emailNotConfirmed"
         : error?.code === "invalid_credentials" ? "auth.invalidCredentials" : "auth.signInFailed"));
     } finally {
       pendingAuth.current = false;

@@ -128,6 +128,7 @@
     "signupUnavailable": "Registration is temporarily unavailable. Try again later.",
     "createFailed": "We could not create your account. Check your details, or try signing in if you already have an account.",
     "signInFailed": "Sign-in failed. Try again in a moment.",
+    "signInUnavailable": "The sign-in service cannot be reached right now. Your details are still here – try again.",
     "invalidCredentials": "The email address or password is incorrect.",
     "emailNotConfirmed": "Confirm your email address before signing in. You can request a new link below.",
     "confirmationTitle": "Confirm your email address",

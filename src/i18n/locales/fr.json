@@ -128,6 +128,7 @@
     "signupUnavailable": "L'inscription est temporairement indisponible. Veuillez réessayer plus tard.",
     "createFailed": "Nous n'avons pas pu créer votre compte. Vérifiez vos informations, ou essayez de vous connecter si vous avez déjà un compte.",
     "signInFailed": "Échec de la connexion. Veuillez réessayer dans un instant.",
+    "signInUnavailable": "Le service de connexion est injoignable pour le moment. Vos informations sont conservées – réessayez.",
     "invalidCredentials": "L'adresse e-mail ou le mot de passe est incorrect.",
     "emailNotConfirmed": "Confirmez votre adresse e-mail avant de vous connecter. Vous pouvez demander un nouveau lien ci-dessous.",
     "confirmationTitle": "Confirmez votre adresse e-mail",

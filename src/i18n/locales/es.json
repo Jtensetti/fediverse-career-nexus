@@ -128,6 +128,7 @@
     "signupUnavailable": "El registro no está disponible temporalmente. Vuelve a intentarlo más tarde.",
     "createFailed": "No se ha podido crear tu cuenta. Revisa tus datos o intenta iniciar sesión si ya tienes una cuenta.",
     "signInFailed": "No se pudo iniciar sesión. Espera un momento e inténtalo de nuevo.",
+    "signInUnavailable": "El servicio de inicio de sesión no está disponible en este momento. Tus datos siguen aquí: inténtalo de nuevo.",
     "invalidCredentials": "La dirección de correo electrónico o la contraseña son incorrectas.",
     "emailNotConfirmed": "Confirma tu correo electrónico antes de iniciar sesión. Puedes solicitar un nuevo enlace a continuación.",
     "confirmationTitle": "Confirma tu correo electrónico",

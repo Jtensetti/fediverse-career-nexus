@@ -197,6 +197,35 @@ test('delivery failure remains a created account and login errors stay inline', 
   assert.doesNotMatch(document.body.textContent, /Raw provider diagnostic/);
 });
 
+test('an unreachable sign-in service is named as such and keeps the typed email and password', async t => {
+  const fixture = await mount('/auth/login'); t.after(fixture.unmount);
+  const { AuthRetryableFetchError } = await import('@supabase/supabase-js');
+  signInResponse = { error: new AuthRetryableFetchError('Raw gateway diagnostic', 504) };
+  await input('signin-email', 'existing@example.test'); await input('signin-password', 'synthetic-password');
+  await submitAt('signin-email');
+  assert.equal(document.querySelector('[role="alert"]').textContent.includes(translations.auth.signInUnavailable), true);
+  assert.equal(document.body.textContent.includes('Raw gateway diagnostic'), false);
+  assert.equal(document.getElementById('signin-email').value, 'existing@example.test');
+  assert.equal(document.getElementById('signin-password').value, 'synthetic-password');
+  assert.equal(calls.filter(call => call.name === 'signIn').length, 1);
+  signInResponse = {};
+  await submitAt('signin-email');
+  assert.equal(calls.filter(call => call.name === 'signIn').length, 2);
+  assert.equal(document.querySelector('[role="alert"]'), null);
+});
+
+test('an unconfirmed email and an unknown sign-in failure keep their own messages', async t => {
+  const fixture = await mount('/auth/login'); t.after(fixture.unmount);
+  await input('signin-email', 'existing@example.test'); await input('signin-password', 'synthetic-password');
+  signInResponse = { error: { code: 'email_not_confirmed', message: 'Raw provider diagnostic' } };
+  await submitAt('signin-email');
+  assert.equal(document.querySelector('[role="alert"]').textContent.includes(translations.auth.emailNotConfirmed), true);
+  signInResponse = { error: { code: 'unexpected_failure', message: 'Raw provider diagnostic' } };
+  await submitAt('signin-email');
+  assert.equal(document.querySelector('[role="alert"]').textContent.includes(translations.auth.signInFailed), true);
+  assert.equal(document.body.textContent.includes('Raw provider diagnostic'), false);
+});
+
 test('successful password sign-in waits for AuthProvider MFA before consuming the return route', async t => {
   const fixture = await mount('/auth/login', { returnTo: '/settings/apps' }); t.after(fixture.unmount);
   await input('signin-email', 'existing@example.test'); await input('signin-password', 'synthetic-password');

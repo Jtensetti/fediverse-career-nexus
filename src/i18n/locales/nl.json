@@ -128,6 +128,7 @@
     "signupUnavailable": "Registratie is tijdelijk niet beschikbaar. Probeer het later opnieuw.",
     "createFailed": "We konden uw account niet aanmaken. Controleer uw gegevens, of probeer in te loggen als u al een account heeft.",
     "signInFailed": "Inloggen mislukt. Wacht even en probeer het opnieuw.",
+    "signInUnavailable": "De inlogdienst is op dit moment niet bereikbaar. Uw gegevens staan er nog – probeer het opnieuw.",
     "invalidCredentials": "Het e-mailadres of wachtwoord is onjuist.",
     "emailNotConfirmed": "Bevestig uw e-mailadres voordat u zich aanmeldt. U kunt hieronder een nieuwe link aanvragen.",
     "confirmationTitle": "Bevestig uw e-mailadres",

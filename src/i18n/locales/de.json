@@ -128,6 +128,7 @@
     "signupUnavailable": "Die Registrierung ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
     "createFailed": "Wir konnten Ihr Konto nicht erstellen. Überprüfen Sie Ihre Angaben oder versuchen Sie, sich anzumelden, wenn Sie bereits ein Konto haben.",
     "signInFailed": "Anmeldung fehlgeschlagen. Versuchen Sie es in einem Moment erneut.",
+    "signInUnavailable": "Der Anmeldedienst ist gerade nicht erreichbar. Ihre Angaben sind noch da – versuchen Sie es erneut.",
     "invalidCredentials": "Die E-Mail-Adresse oder das Passwort ist falsch.",
     "emailNotConfirmed": "Bestätigen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden. Sie können unten einen neuen Link anfordern.",
     "confirmationTitle": "Bestätigen Sie Ihre E-Mail-Adresse",

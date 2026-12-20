@@ -128,6 +128,7 @@
     "signupUnavailable": "La registrazione è temporaneamente non disponibile. Riprova più tardi.",
     "createFailed": "Non è stato possibile creare il tuo account. Controlla i tuoi dati, oppure prova ad accedere se hai già un account.",
     "signInFailed": "Accesso non riuscito. Riprova tra un momento.",
+    "signInUnavailable": "Il servizio di accesso non è raggiungibile in questo momento. I tuoi dati sono ancora qui: riprova.",
     "invalidCredentials": "L'indirizzo email o la password non sono corretti.",
     "emailNotConfirmed": "Conferma il tuo indirizzo email prima di accedere. Puoi richiedere un nuovo link qui sotto.",
     "confirmationTitle": "Conferma il tuo indirizzo email",

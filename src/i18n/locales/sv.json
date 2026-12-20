@@ -128,6 +128,7 @@
     "signupUnavailable": "Registreringen är tillfälligt otillgänglig. Försök igen senare.",
     "createFailed": "Kontot kunde inte skapas. Kontrollera uppgifterna eller prova att logga in om du redan har ett konto.",
     "signInFailed": "Inloggningen misslyckades. Försök igen om en stund.",
+    "signInUnavailable": "Inloggningstjänsten går inte att nå just nu. Dina uppgifter är kvar – försök igen.",
     "invalidCredentials": "E-postadressen eller lösenordet stämmer inte.",
     "emailNotConfirmed": "Bekräfta din e-postadress innan du loggar in. Du kan begära en ny länk nedan.",
     "confirmationTitle": "Bekräfta din e-postadress",
