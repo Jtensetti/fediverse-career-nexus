@@ -78,4 +78,15 @@ UPDATE public.profiles SET deleted_at=now() WHERE id='d1000000-0000-4000-8000-00
 SET test.role='anon'; SET test.uid=''; SET test.jwt='{}'; SET ROLE anon;
 SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=0,'hidden event owner hides public attendees too');
 RESET ROLE;
+-- A new account keeps the name its sign-in provider supplied.
+INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data) VALUES
+('d9000001-0000-4000-8000-000000000000','provider-one@example.invalid',now(),'{"full_name":"Greta Provider","name":"Greta P","picture":"https://lh3.googleusercontent.com/a/x"}'),
+('d9000002-0000-4000-8000-000000000000','provider-two@example.invalid',now(),'{"name":"  Only Name  "}'),
+('d9000003-0000-4000-8000-000000000000','provider-three@example.invalid',now(),'{"fullname":"Chosen Name","full_name":"Other Name","preferred_username":"chosen_name"}'),
+('d9000004-0000-4000-8000-000000000000','provider-four@example.invalid',now(),'{"full_name":"   "}');
+SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000001-0000-4000-8000-000000000000')='Greta Provider','provider full name becomes the profile name');
+SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000002-0000-4000-8000-000000000000')='Only Name','provider name is used when no full name is supplied');
+SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000003-0000-4000-8000-000000000000')='Chosen Name','a name entered at sign-up wins over the provider name');
+SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000004-0000-4000-8000-000000000000') IS NULL,'a blank provider name leaves the profile name empty');
+SELECT public.test_assert((SELECT avatar_url FROM public.profiles WHERE id='d9000001-0000-4000-8000-000000000000') IS NULL,'a provider picture link is never stored as the profile picture directly');
 ROLLBACK;

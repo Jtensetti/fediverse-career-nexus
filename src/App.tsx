@@ -23,6 +23,7 @@ import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import { AlertBanner } from "@/components/layout/AlertBanner";
 import { useAuth } from "./contexts/AuthContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import SignInProfileImport from "@/components/auth/SignInProfileImport";
 
 // Eager-loaded critical routes (landing, auth, 404)
 import Index from "./pages/Index";
@@ -183,6 +184,7 @@ function RoutedContent() {
                 <SkipToContent />
                 <Toaster {...toasterConfig} />
                 <SessionExpiryWarning />
+                <SignInProfileImport />
                 <AlertBanner />
                 <RouteContent>
                   <Suspense fallback={<RouteFallback />}>

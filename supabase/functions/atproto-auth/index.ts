@@ -6,6 +6,7 @@ import { randomToken } from '../_shared/oauth.ts';
 import { atprotoHandle, atprotoMetadata, atprotoCallbackParams, browserProof, ATPROTO_SCOPE } from '../_shared/atproto-policy.ts';
 import { createAtprotoClient, atprotoLock } from '../_shared/atproto-client.ts';
 import { atprotoFailureDetails } from '../_shared/atproto-diagnostics.ts';
+import { blueskyProfile, suggestedUsername } from '../_shared/sign-in-profile.ts';
 
 const headers = { ...federationHeaders, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const respond = (body: unknown, status = 200) => {
@@ -75,13 +76,21 @@ Deno.serve(async req => {
           let userId: string = intent.linkUserId || identity?.user_id;
           let createdUser: string | undefined;
           if (!userId) {
+            // The public profile of the verified DID supplies the name; the typed handle is only a fallback.
+            const remote = await blueskyProfile(did).catch(() => null);
             const base = (intent.handle?.split('.')[0] || 'member').replace(/[^a-z0-9_]/g, '').slice(0, 14) || 'member';
-            const username = `${base}_${randomToken().slice(0, 8)}`;
-            const { data: created, error: createError } = await db.auth.admin.createUser({
+            const wanted = remote?.handle ?? suggestedUsername(intent.handle);
+            const { data: taken, error: takenError } = wanted
+              ? await db.from('profiles').select('id').eq('username', wanted).limit(1) : { data: null, error: null };
+            const create = (username: string) => db.auth.admin.createUser({
               email: `${randomToken()}@signin.nolto.invalid`, email_confirm: true,
-              user_metadata: { preferred_username: username, fullname: base },
+              user_metadata: { preferred_username: username, fullname: remote?.name ?? base },
               app_metadata: { login_provider: 'atproto' },
             });
+            // Keep the member's own name when it is free; otherwise, or if someone took it meanwhile, add a suffix.
+            let { data: created, error: createError } = wanted && !takenError && !taken?.length
+              ? await create(wanted) : { data: { user: null }, error: null };
+            if (!created.user) ({ data: created, error: createError } = await create(`${base}_${randomToken().slice(0, 8)}`));
             if (createError || !created.user) throw createError || new Error('Account creation failed');
             userId = created.user.id;
             createdUser = userId;

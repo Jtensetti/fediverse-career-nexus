@@ -182,3 +182,45 @@ Deno.test('real SDK rejects an issuer swap and a token subject belonging to anot
     }
   } finally { if (previous === undefined) Deno.env.delete('TOKEN_ENCRYPTION_KEY'); else Deno.env.set('TOKEN_ENCRYPTION_KEY', previous); }
 });
+
+Deno.test('Provider profile details are taken only in a safe, valid form', async () => {
+  const { suggestedUsername, displayName, pictureUrl, imageType, blueskyProfileUrl, blueskyProfile, fetchPicture, MAX_PICTURE_BYTES } =
+    await import('../functions/_shared/sign-in-profile.ts');
+  assert.equal(suggestedUsername('Jonatan.bsky.social'), 'jonatan');
+  assert.equal(suggestedUsername('anna-karin.example.com'), 'anna_karin');
+  for (const handle of ['ab.bsky.social', 'admin.bsky.social', 'nolto.social', '', null, 42]) assert.equal(suggestedUsername(handle), null);
+  assert.equal(displayName('  Jonatan\u202e \n Tensetti '), 'Jonatan Tensetti');
+  assert.equal(displayName(' \u200b '), null);
+  assert.equal([...displayName('å'.repeat(150))!].length, 100);
+  assert.equal(pictureUrl('bluesky', 'https://cdn.bsky.app/img/avatar/plain/did:plc:x/cid@jpeg'), 'https://cdn.bsky.app/img/avatar/plain/did:plc:x/cid@jpeg');
+  assert.equal(pictureUrl('google', 'https://lh3.googleusercontent.com/a/abc=s96-c'), 'https://lh3.googleusercontent.com/a/abc=s96-c');
+  for (const url of ['http://cdn.bsky.app/a', 'https://cdn.bsky.app.evil.example/a', 'https://user@cdn.bsky.app/a', 'https://cdn.bsky.app:8443/a', 'https://127.0.0.1/a', 'https://lh3.googleusercontent.com/a', 'x', null]) {
+    assert.equal(pictureUrl('bluesky', url), null);
+  }
+  assert.equal(pictureUrl('google', 'https://evil.googleusercontent.com/a'), null);
+  assert.equal(imageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))?.mime, 'image/jpeg');
+  assert.equal(imageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))?.extension, 'png');
+  assert.equal(imageType(new TextEncoder().encode('<svg onload="alert(1)">')), null);
+  assert.equal(imageType(new Uint8Array()), null);
+  assert.throws(() => blueskyProfileUrl('did:plc:short'));
+  assert.throws(() => blueskyProfileUrl('https://example.com'));
+  const did = `did:plc:${'a'.repeat(24)}`;
+  assert.match(blueskyProfileUrl(did), /^https:\/\/public\.api\.bsky\.app\/xrpc\/app\.bsky\.actor\.getProfile\?actor=did%3Aplc%3Aa{24}$/);
+
+  const originals = { dns: Deno.resolveDns, fetch: globalThis.fetch };
+  let body: BodyInit = '';
+  try {
+    Deno.resolveDns = (() => Promise.resolve(['8.8.8.8'])) as unknown as typeof Deno.resolveDns;
+    globalThis.fetch = ((_input: unknown, init?: RequestInit) => { assert.equal(init?.redirect, 'error'); return Promise.resolve(new Response(body)); }) as typeof fetch;
+    body = JSON.stringify({ did, handle: 'jonatan.bsky.social', displayName: 'Jonatan', avatar: 'https://evil.example/a.jpg' });
+    assert.deepEqual(await blueskyProfile(did), { handle: 'jonatan', name: 'Jonatan', picture: null });
+    body = JSON.stringify({ did: `did:plc:${'b'.repeat(24)}`, handle: 'other.bsky.social' });
+    await assert.rejects(() => blueskyProfile(did));
+    body = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+    assert.equal((await fetchPicture('https://cdn.bsky.app/a')).mime, 'image/jpeg');
+    body = '<html>';
+    await assert.rejects(() => fetchPicture('https://cdn.bsky.app/a'));
+    body = new Uint8Array(MAX_PICTURE_BYTES + 1).fill(0xff);
+    await assert.rejects(() => fetchPicture('https://cdn.bsky.app/a'));
+  } finally { Deno.resolveDns = originals.dns; globalThis.fetch = originals.fetch; }
+});
