@@ -30,7 +30,7 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Only SQL expiry work remains. Keep the same minute cadence and worker lease.
+  -- Only SQL expiry work remains. Keep the worker lease.
   held_lease := public.claim_privacy_worker();
   IF held_lease IS NULL THEN RETURN; END IF;
   PERFORM public.purge_expired_private_metadata();
@@ -39,7 +39,10 @@ BEGIN
 END
 $privacy$;
 REVOKE ALL ON FUNCTION nolto_maintenance.run_privacy_maintenance() FROM PUBLIC, anon, authenticated;
-SELECT cron.schedule('nolto-privacy-maintenance','* * * * *','SELECT nolto_maintenance.run_privacy_maintenance()');
+-- Every five minutes (288 runs a day). The offset keeps minute 7, which the
+-- function uses for its periodic full pass. A per-minute schedule kept the
+-- smallest instance busy enough that jobs failed to start.
+SELECT cron.schedule('nolto-privacy-maintenance','2-59/5 * * * *','SELECT nolto_maintenance.run_privacy_maintenance()');
 -- The delivery worker visits every partition when none is specified. Calling it
 -- directly avoids the legacy coordinator's 16 extra invocations and false success summary.
 -- Leave eligibility and recovery to the worker. Skip the HTTP call only when

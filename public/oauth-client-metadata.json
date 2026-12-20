@@ -2,6 +2,7 @@
   "client_id": "https://nolto.social/oauth-client-metadata.json",
   "client_name": "Nolto",
   "client_uri": "https://nolto.social",
+  "logo_uri": "https://nolto.social/favicon.png",
   "tos_uri": "https://nolto.social/terms",
   "policy_uri": "https://nolto.social/privacy",
   "redirect_uris": [

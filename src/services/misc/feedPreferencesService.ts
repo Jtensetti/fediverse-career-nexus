@@ -67,7 +67,7 @@ export async function createCustomFeed(feed: FeedInput): Promise<CustomFeed> {
     .eq('user_id', userId).order('position', { ascending: false }).limit(1);
   if (positionError) throw positionError;
   const { data, error } = await supabase.from('custom_feeds').insert({
-    ...feed, rules: feed.rules as Json, user_id: userId, is_public: false, position: (existing?.[0]?.position ?? -1) + 1,
+    ...feed, rules: feed.rules as NonNullable<Json>, user_id: userId, is_public: false, position: (existing?.[0]?.position ?? -1) + 1,
   }).select().single();
   if (error) throw error;
   return toFeed(data);
@@ -75,7 +75,7 @@ export async function createCustomFeed(feed: FeedInput): Promise<CustomFeed> {
 export async function updateCustomFeed(id: string, feed: FeedInput): Promise<CustomFeed> {
   const userId = await currentUserId();
   const { data, error } = await supabase.from('custom_feeds').update({
-    ...feed, rules: feed.rules as Json, updated_at: new Date().toISOString(),
+    ...feed, rules: feed.rules as NonNullable<Json>, updated_at: new Date().toISOString(),
   }).eq('id', id).eq('user_id', userId).select().single();
   if (error) throw error;
   return toFeed(data);

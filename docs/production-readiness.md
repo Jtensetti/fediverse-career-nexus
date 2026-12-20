@@ -15,7 +15,7 @@ Updated 23 September 2026. The experimental Mastodon client subset is available 
 
 Use this existing backend. The historical projects referenced during setup are not production. `scripts/inspect-production.sql` is the read-only database preflight. Do not copy production records or secrets into test fixtures.
 
-The five security/privacy migrations through `20260922065026` were applied and recorded on 22 September. The eight Storage buckets are private. Authenticated privacy maintenance runs every minute; the federation delivery worker runs separately. Scheduler secrets are read from Vault by `scripts/configure-cloud-jobs.sql`.
+The five security/privacy migrations through `20260922065026` were applied and recorded on 22 September. The eight Storage buckets are private. Authenticated privacy maintenance runs every five minutes; the federation delivery worker runs separately. Scheduler secrets are read from Vault by `scripts/configure-cloud-jobs.sql`.
 
 The authorized demo cleanup removed 50 seeded accounts, eight demo companies and 519 unreferenced files. One real account remains. The private pre-cleanup database backup exists but has not been restore-tested and does not include the deleted media. `scripts/cleanup-demo-data.mjs` is an explicit inventory/apply tool, not a recurring deletion job.
 

@@ -23,6 +23,7 @@ export function atprotoMetadata(site: string) {
   return {
     client_id: `${origin}/oauth-client-metadata.json` as `https://${string}`,
     client_name: 'Nolto', client_uri: origin as `https://${string}`,
+    logo_uri: `${origin}/favicon.png` as `https://${string}`,
     tos_uri: `${origin}/terms` as `https://${string}`, policy_uri: `${origin}/privacy` as `https://${string}`,
     redirect_uris: [`${origin}/auth/atproto/callback`] as [`https://${string}`],
     application_type: 'web' as const,

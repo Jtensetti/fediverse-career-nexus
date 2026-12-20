@@ -4,6 +4,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/lib/supabase";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { tx } from "@/i18n/tx";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { SEOHead } from "@/components/common/SEOHead";
 import { consumeAppAuthorization } from '@/lib/appAuthorizationReturn';
 
-type CallbackStatus = 'processing' | 'success' | 'error';
+type CallbackStatus = 'processing' | 'success' | 'retry' | 'error';
 
 export default function AuthCallback() {
   const { t } = useTranslation();
@@ -21,6 +23,8 @@ export default function AuthCallback() {
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [profile, setProfile] = useState<any>(null);
   const exchange = useRef<Promise<{ data: any; error: any }> | null>(null);
+  const verification = useRef<Promise<{ error: any }> | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let navigateTimer: number | undefined;
@@ -69,12 +73,19 @@ export default function AuthCallback() {
         setProfile(userProfile);
 
         if (auth?.token) {
-          const { error: verifyError } = await supabase.auth.verifyOtp({
+          // The remote code above is exchanged once. Only opening the Nolto
+          // session is repeated when the service is briefly unreachable.
+          verification.current ??= supabase.auth.verifyOtp({
             token_hash: auth.token,
             type: 'magiclink'
           });
+          const { error: verifyError } = await verification.current;
 
           if (verifyError) {
+            if (isAuthRetryableFetchError(verifyError)) {
+              if (!cancelled) setStatus('retry');
+              return;
+            }
             throw new Error(t("authCallback.failed"));
           }
         } else {
@@ -109,7 +120,13 @@ export default function AuthCallback() {
       cancelled = true;
       if (navigateTimer !== undefined) window.clearTimeout(navigateTimer);
     };
-  }, [searchParams, navigate, t]);
+  }, [searchParams, navigate, t, attempt]);
+
+  const retry = () => {
+    verification.current = null;
+    setStatus('processing');
+    setAttempt(count => count + 1);
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background py-12 px-4">
@@ -134,6 +151,13 @@ export default function AuthCallback() {
             </>
           )}
           
+          {status === 'retry' && (
+            <>
+              <CardTitle>{t("authCallback.title")}</CardTitle>
+              <CardDescription role="alert">{tx("ui.socialCallback.verificationUnavailable")}</CardDescription>
+            </>
+          )}
+
           {status === 'error' && (
             <>
               <XCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
@@ -156,6 +180,12 @@ export default function AuthCallback() {
               </div>
             </div>
             <p className="text-sm text-muted-foreground mt-4">{t("authCallback.redirecting")}</p>
+          </CardContent>
+        )}
+
+        {status === 'retry' && (
+          <CardContent className="text-center">
+            <Button onClick={retry} className="w-full">{tx("ui.socialCallback.forsokIgen")}</Button>
           </CardContent>
         )}
 

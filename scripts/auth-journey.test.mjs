@@ -21,7 +21,7 @@ globalThis.authTestTranslate = (key, options) => {
   return value;
 };
 const mocks = {
-  '@/lib/supabase': 'export const supabase = {functions:{invoke:(...args)=>globalThis.authTestBackend.invoke(...args)}, auth:{signInWithPassword:(...args)=>globalThis.authTestBackend.signIn(...args)}, rpc: async()=>({data:true})};',
+  '@/lib/supabase': 'export const supabase = {functions:{invoke:(...args)=>globalThis.authTestBackend.invoke(...args)}, auth:{signInWithPassword:(...args)=>globalThis.authTestBackend.signIn(...args), verifyOtp:(...args)=>globalThis.authTestBackend.verifyOtp(...args)}, rpc: async()=>({data:true})};',
   '@/lib/socialCallbackAuth': 'export const verifySocialSession = (...args) => globalThis.authTestBackend.verifySocialSession(...args);',
   '@/contexts/AuthContext': 'export const useAuth = () => globalThis.authTestSession;',
   '@/services/social/referralService': 'export const processReferralCode = async()=>{};',
@@ -61,6 +61,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { AuthRetryableFetchError } = await import('@supabase/supabase-js');
 const { default: SocialCallback } = await import('../src/pages/auth/SocialCallback.tsx');
 const { default: Auth } = await import('../src/pages/auth/Auth.tsx');
+const { default: AuthCallback } = await import('../src/pages/auth/AuthCallback.tsx');
+const { default: AtprotoCallback } = await import('../src/pages/auth/AtprotoCallback.tsx');
 const settings = globalThis.fetch = async input => {
   assert.equal(String(input), 'https://auth.example.invalid/auth/v1/settings');
   return Response.json({ external: { google: true, apple: true } });
@@ -246,4 +248,93 @@ test('a transient session verification failure can be retried after consent in t
   await React.act(async () => document.querySelector('button').click());
   assert.deepEqual(destinations, ['/feed']);
   assert.deepEqual(attempts, Array(2).fill({ access_token: 'test-access', refresh_token: 'test-refresh' }));
+});
+
+// The remote provider's code is single-use. A temporary failure opening the
+// Nolto session must repeat only that last step.
+async function returnPage(t, component, path, { exchange, sessions }) {
+  const original = globalThis.authTestBackend.invoke;
+  const seen = { exchanges: [], sessions: 0 };
+  globalThis.authTestBackend.invoke = async (name, options) => { seen.exchanges.push({ name, action: options.body.action }); return exchange; };
+  globalThis.authTestBackend.verifyOtp = async () => ({ error: sessions[seen.sessions++] ?? null });
+  globalThis.authConsentReads = 0;
+  dom.reconfigure({ url: 'https://nolto.social' + path });
+  const root = createRoot(document.getElementById('root'));
+  t.after(async () => {
+    await React.act(async () => root.unmount());
+    globalThis.authTestBackend.invoke = original; delete globalThis.authTestBackend.verifyOtp;
+    sessionStorage.clear(); dom.reconfigure({ url: 'https://nolto.social/auth' });
+  });
+  const url = new URL('https://nolto.social' + path);
+  await React.act(async () => root.render(React.createElement(React.StrictMode, null,
+    React.createElement(QueryClientProvider, { client: new QueryClient() },
+      React.createElement(MemoryRouter, { initialEntries: [{ pathname: url.pathname, search: url.search }] }, React.createElement(component))))));
+  await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  return seen;
+}
+const retryButton = () => [...document.querySelectorAll('button')].find(node => node.textContent === translations.ui.socialCallback.forsokIgen);
+// Compare booleans: a failed assertion on a DOM node would print the whole tree.
+const offersSessionRetry = () => document.body.textContent.includes(translations.ui.socialCallback.verificationUnavailable);
+const mastodonReturn = { data: { success: true, isNewUser: false, auth: { token: 'synthetic-hash' }, profile: { username: 'synthetic', fullname: 'Synthetic Person', home_instance: 'social.example' } } };
+
+test('Mastodon return repeats only the Nolto session step after a temporary failure', async t => {
+  sessionStorage.setItem('federated_auth_state', 'synthetic-state');
+  const seen = await returnPage(t, AuthCallback, '/auth/callback?code=synthetic-code&state=synthetic-state',
+    { exchange: mastodonReturn, sessions: [new AuthRetryableFetchError('gateway timeout', 504)] });
+  assert.equal(seen.exchanges.length, 1);
+  assert.equal(seen.sessions, 1);
+  assert.match(document.querySelector('[role="alert"]').textContent, /verifiera inloggningen/);
+  await React.act(async () => { retryButton().click(); await new Promise(resolve => setTimeout(resolve, 20)); });
+  assert.equal(seen.exchanges.length, 1, 'the one-time code must not be sent twice');
+  assert.equal(seen.sessions, 2);
+  assert.equal(document.querySelector('[role="alert"]'), null);
+  assert.match(document.body.textContent, /social\.example/);
+});
+
+test('Mastodon return offers no retry when the code exchange or a rejected session fails', async t => {
+  sessionStorage.setItem('federated_auth_state', 'synthetic-state');
+  const seen = await returnPage(t, AuthCallback, '/auth/callback?code=synthetic-code&state=synthetic-state',
+    { exchange: mastodonReturn, sessions: [{ message: 'Token has expired or is invalid', status: 403 }] });
+  assert.equal(seen.sessions, 1);
+  assert.equal(offersSessionRetry(), false);
+  assert.equal(document.body.textContent.includes(translations.authCallback.failed), true);
+  // The remaining button starts a new sign-in. It must not reuse the spent code.
+  await React.act(async () => { retryButton()?.click(); await new Promise(resolve => setTimeout(resolve, 20)); });
+  assert.equal(seen.exchanges.length, 1);
+  assert.equal(seen.sessions, 1);
+});
+
+test('Mastodon return does not resend the code when the exchange itself fails', async t => {
+  sessionStorage.setItem('federated_auth_state', 'synthetic-state');
+  const seen = await returnPage(t, AuthCallback, '/auth/callback?code=synthetic-code&state=synthetic-state',
+    { exchange: { data: null, error: new Error('Function unavailable') }, sessions: [] });
+  assert.equal(seen.exchanges.length, 1);
+  assert.equal(seen.sessions, 0);
+  assert.equal(offersSessionRetry(), false);
+  assert.equal(document.body.textContent.includes(translations.authCallback.failed), true);
+});
+
+test('Bluesky return repeats only the Nolto session step after a temporary failure', async t => {
+  sessionStorage.setItem('nolto_atproto_login', JSON.stringify({ proof: 'a'.repeat(64), state: 'synthetic-state', createdAt: Date.now(), link: false }));
+  const seen = await returnPage(t, AtprotoCallback, '/auth/atproto/callback?state=synthetic-state&code=synthetic-code&iss=https%3A%2F%2Fbsky.social',
+    { exchange: { data: { tokenHash: 'synthetic-hash' } }, sessions: [new AuthRetryableFetchError('gateway timeout', 504)] });
+  assert.equal(window.location.search, '', 'the code must leave the address bar');
+  assert.deepEqual(seen.exchanges, [{ name: 'atproto-auth', action: 'callback' }]);
+  assert.equal(seen.sessions, 1);
+  assert.match(document.querySelector('[role="alert"]').textContent, /verifiera inloggningen/);
+  await React.act(async () => { retryButton().click(); await new Promise(resolve => setTimeout(resolve, 20)); });
+  assert.equal(seen.exchanges.length, 1, 'the one-time code must not be sent twice');
+  assert.equal(seen.sessions, 2);
+  assert.equal(document.querySelector('[role="alert"]'), null);
+});
+
+test('Bluesky return asks for a new start when the session is rejected', async t => {
+  sessionStorage.setItem('nolto_atproto_login', JSON.stringify({ proof: 'a'.repeat(64), state: 'synthetic-state', createdAt: Date.now(), link: false }));
+  const seen = await returnPage(t, AtprotoCallback, '/auth/atproto/callback?state=synthetic-state&code=synthetic-code&iss=https%3A%2F%2Fbsky.social',
+    { exchange: { data: { tokenHash: 'synthetic-hash' } }, sessions: [{ message: 'Token has expired or is invalid', status: 403 }] });
+  assert.equal(seen.sessions, 1);
+  assert.equal(offersSessionRetry(), false);
+  assert.equal(retryButton() === undefined, true);
+  assert.equal(document.querySelector('[role="alert"]').textContent, translations.bluesky.failed);
+  assert.equal(document.querySelector('a[href="/auth"]') !== null, true);
 });
