@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { resolveSectionAccess, type SectionAccessMap } from "./sectionAccess";
 
 export type SectionVisibility = 'everyone' | 'logged_in' | 'connections';
 
@@ -30,6 +31,25 @@ export async function getSectionVisibility(userId: string): Promise<SectionVisib
     map[row.section] = row.visibility as SectionVisibility;
   }
   return map;
+}
+
+/**
+ * Asks the server which sections the current visitor may see on someone
+ * else's profile. Visitors never read the owner's privacy choices themselves.
+ */
+export async function getSectionAccess(userId: string): Promise<SectionAccessMap> {
+  const results = await Promise.all(PROFILE_SECTIONS.map(async (section) => {
+    try {
+      const { data, error } = await supabase.rpc('can_view_profile_section', {
+        owner_id: userId,
+        section_name: section,
+      });
+      return { section, allowed: data, failed: !!error };
+    } catch {
+      return { section, allowed: false, failed: true };
+    }
+  }));
+  return resolveSectionAccess(results);
 }
 
 export async function updateSectionVisibility(

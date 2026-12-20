@@ -59,7 +59,8 @@ import { SEOHead } from "@/components/common/SEOHead";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ShareProfileCard } from "@/components/profile/ShareProfileCard";
 import SimpleMarkdown from "@/components/common/SimpleMarkdown";
-import { getSectionVisibility, canViewSection, type SectionVisibilityMap, type SectionVisibility, type ProfileSection } from "@/services/profile/sectionVisibilityService";
+import { getSectionVisibility, getSectionAccess, type SectionVisibilityMap, type SectionVisibility, type ProfileSection } from "@/services/profile/sectionVisibilityService";
+import { isSectionShown } from "@/services/profile/sectionAccess";
 import SectionVisibilityToggle from "@/components/settings/SectionVisibilityToggle";
 
 const ProfilePage = () => {
@@ -138,11 +139,18 @@ const ProfilePage = () => {
     enabled: !!profile?.id && !!currentUserId && !viewingOwnProfile,
   });
 
-  // Fetch section visibility settings for the profile being viewed
+  // Owners read their own privacy choices (for the toggles)
   const { data: fetchedSectionVisibility } = useQuery({
     queryKey: ["sectionVisibility", profile?.id],
     queryFn: () => getSectionVisibility(profile!.id),
-    enabled: !!profile?.id,
+    enabled: !!profile?.id && viewingOwnProfile,
+  });
+
+  // Visitors only get the server's yes/no per section, never the choices
+  const { data: sectionAccess } = useQuery({
+    queryKey: ["sectionAccess", profile?.id, currentUserId],
+    queryFn: () => getSectionAccess(profile!.id),
+    enabled: !!profile?.id && !viewingOwnProfile,
   });
 
   // Sync fetched visibility into local state
@@ -152,15 +160,12 @@ const ProfilePage = () => {
     }
   }, [fetchedSectionVisibility]);
 
-  const isConnected = connectionRelationship?.status === 'accepted';
-
   const handleVisibilityChanged = (section: ProfileSection, visibility: SectionVisibility) => {
     setSectionVisibility(prev => ({ ...prev, [section]: visibility }));
   };
 
   const isSectionVisible = (section: ProfileSection): boolean => {
-    if (viewingOwnProfile) return true;
-    return canViewSection(sectionVisibility[section], isAuthenticated, isConnected);
+    return isSectionShown(viewingOwnProfile, sectionAccess, section);
   };
 
   const renderVisibilityToggle = (section: ProfileSection) => {

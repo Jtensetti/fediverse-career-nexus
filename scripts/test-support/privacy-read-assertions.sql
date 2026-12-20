@@ -32,19 +32,19 @@ SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000003","aal":"aal1"}
 SELECT public.test_assert((SELECT count(*) FROM public.event_rsvps WHERE event_id::text LIKE 'd3000000-%')=1,'unconnected and uninvited member sees only public attendees');
 SELECT public.test_assert((SELECT count(*) FROM public.starter_pack_members WHERE pack_id='d4000000-0000-4000-8000-000000000001')=1,'verified signed-in members can read pack membership');
 SELECT public.test_assert(NOT public.can_view_profile_section('d1000000-0000-4000-8000-000000000001','experience'),'unconnected member cannot read connections-only profile section');
-SELECT public.test_assert((SELECT visibility FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001' AND section='experience')='connections','current profile renderer can read the hidden-section choice');
+SELECT public.test_assert((SELECT count(*) FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001')=0,'another member cannot read the owner privacy choices');
+SELECT public.test_assert(public.can_view_profile_section('d1000000-0000-4000-8000-000000000001','education'),'a section without a choice stays visible through the permission result');
 RESET ROLE;
 
--- Rehearse the requested owner-only choice, then roll it back. The existing
--- profile renderer defaults a missing choice to everyone, not to hidden.
-SAVEPOINT profile_choice_check;
-ALTER POLICY "Authenticated users can read all visibility settings" ON public.profile_section_visibility
-USING (user_id=(SELECT auth.uid()));
-SET ROLE authenticated;
-SELECT public.test_assert((SELECT count(*) FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001')=0,'owner-only rehearsal hides the choice from the viewer');
-SELECT public.test_assert(coalesce((SELECT visibility::text FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001' AND section='experience'),'everyone')='everyone','owner-only rehearsal would incorrectly show the section in the current renderer');
+SET test.role='anon'; SET test.uid=''; SET test.jwt='{}'; SET ROLE anon;
+SELECT public.test_assert((SELECT count(*) FROM public.profile_section_visibility)=0,'signed-out visitors cannot read any privacy choices');
+SELECT public.test_assert(NOT public.can_view_profile_section('d1000000-0000-4000-8000-000000000001','experience'),'signed-out visitor is denied the connections-only section');
 RESET ROLE;
-ROLLBACK TO SAVEPOINT profile_choice_check;
+
+SET test.role='authenticated'; SET test.uid='d1000000-0000-4000-8000-000000000001';
+SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000001","aal":"aal1"}'; SET ROLE authenticated;
+SELECT public.test_assert((SELECT visibility::text FROM public.profile_section_visibility WHERE user_id='d1000000-0000-4000-8000-000000000001' AND section='experience')='connections','owner still reads own privacy choice');
+RESET ROLE;
 
 SET test.uid='d1000000-0000-4000-8000-000000000001';
 SET test.jwt='{"session_id":"d2000000-0000-4000-8000-000000000001","aal":"aal1"}'; SET ROLE authenticated;
