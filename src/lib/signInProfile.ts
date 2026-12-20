@@ -15,3 +15,21 @@ export function wantsSignInPicture(user: SignInUser): boolean {
   return Array.isArray(providers) && providers.includes('google')
     && typeof user.user_metadata?.picture === 'string' && !user.user_metadata?.onboarding_completed_at;
 }
+
+/** Share work across re-renders/remounts; only a completed import is remembered. */
+export function createPictureImportTask() {
+  const tasks = new Map<string, Promise<boolean>>();
+  return (userId: string, invoke: () => Promise<boolean>): Promise<boolean> => {
+    const existing = tasks.get(userId);
+    if (existing) return existing;
+    const task = Promise.resolve().then(invoke).then(imported => {
+      if (!imported) tasks.delete(userId);
+      return imported;
+    }, error => {
+      tasks.delete(userId);
+      throw error;
+    });
+    tasks.set(userId, task);
+    return task;
+  };
+}
