@@ -2,8 +2,10 @@
 
 Done 2026-12-20: evidence and failure table (docs/sign-in-reliability-2026-12-20.md), job-history and response-log clean-up, 7-day retention, privacy maintenance every 5 min, Bluesky logo, retry on Mastodon/Bluesky return pages with tests, memory note.
 
+Done 2026-12-20 09:17 UTC: published f67cc153 (was the 9 December version); live proof of Try again on Mastodon, Bluesky, Google/Apple and email paths at phone and desktop size; email sign-in names an outage.
+
 Open:
-- [ ] Bluesky sign-in start fails: Bluesky's server is refused when reading /oauth-client-metadata.json on nolto.social. Waits on owner: allow that path through bot protection at the DNS provider, then re-run the start check.
+- [ ] (re-checked 09:15 UTC, still refused) Bluesky sign-in start fails: Bluesky's server is refused when reading /oauth-client-metadata.json on nolto.social. Waits on owner: allow that path through bot protection at the DNS provider, then re-run the start check.
 - [ ] Google approval screen names Lovable. Waits on owner: Nolto's own Google registration entered under the Google sign-in method.
 - [ ] Default address for sign-in links still fediverse-career-newest.lovable.app. Waits on owner: Users -> Settings -> Advanced.
 - [ ] Re-measure after 24 h and 7 days: no I/O alert, no 504 on token requests, job history < 50 MB. Waits on time.

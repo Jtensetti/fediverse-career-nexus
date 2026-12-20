@@ -42,3 +42,26 @@ Email 23, Google 5 (last used 15 November), Apple 0. Moving Apple to another reg
 
 - Mastodon and Bluesky return pages offer "Try again" when only the last step, opening the Nolto session, is temporarily unreachable. The provider's one-time code is never sent twice; any other failure asks for a new start. Covered by `scripts/auth-journey.test.mjs`.
 - Bluesky client metadata carries `logo_uri` (`/favicon.png`, the mascot).
+
+## Release proof, 20 December 2026, 09:13-09:20 UTC
+
+Taken from `https://[REDACTED]`, the raw gateway logs and each provider's own answer after publishing. Nothing here is read from the preview.
+
+Before: the live site was the 9 December publication (`184082ae`), 11 commits behind. Three sign-in files differed, so the "Try again" step on the Mastodon and Bluesky return pages and the Bluesky logo had not reached visitors. Published 09:17:12 UTC at `f67cc153`; the live entry file changed and `/oauth-client-metadata.json` now carries `logo_uri`.
+
+| Method | Check on the live site, desktop 1280x1800 and phone 390x844 | Result |
+| --- | --- | --- |
+| Mastodon | Return page with a simulated 504 on the session step | Closed: "Try again" shown, one-time code sent once |
+| Bluesky | Return page with a simulated 504 on the session step | Closed: "Try again" shown, one-time code sent once, address cleaned |
+| Bluesky | Start | Open: 09:15:13 UTC Bluesky's server answered `invalid_client_metadata ... Forbidden` for `/oauth-client-metadata.json`; the file answers 200 from this network. Owner: allow that path through bot protection at the DNS provider |
+| Google, Apple | Return page with a simulated 504 on session verification | Closed: "Try again" shown, tokens removed from the address |
+| Google | Start to Google's approval page | Works; the page names Lovable. Open, owner: Nolto's own Google registration |
+| Apple | Start to Apple's page | Works; the page names Nolto |
+| Mastodon | Start to the remote server | Works |
+| Email | Sign-in with a simulated 504 | Closed: the outage is named, email and password stay, one attempt, no automatic resubmission |
+
+Email sign-in previously showed the same message for a wrong password and an unreachable service. Tests in `scripts/auth-journey.test.mjs` cover the unreachable, unconfirmed and unknown outcomes. No hosted email-producing call was made; the simulated answers were injected in the browser.
+
+Gateway log, 09:16-09:20 UTC: 23 sign-in requests, all 200, slowest 0.31 s. Six hours before: 33 requests, slowest 0.43 s, no timeouts. Database 34 MB, 47 scheduled runs since the clean-up, none failed.
+
+Still open: a real-account sign-in per method (owner); the default address for sign-in links is still `fediverse-career-newest.lovable.app` and is changed by the owner under Users -> Settings -> Advanced; the 7-day numbers are read on 27 December.
