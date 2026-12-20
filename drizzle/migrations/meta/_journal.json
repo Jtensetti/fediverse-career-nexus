@@ -15,6 +15,13 @@
       "when": 1797771545820,
       "tag": "0001_owner_only_profile_privacy_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797771731479,
+      "tag": "0002_reply_and_remote_cache_read_rules",
+      "breakpoints": true
     }
   ]
 }

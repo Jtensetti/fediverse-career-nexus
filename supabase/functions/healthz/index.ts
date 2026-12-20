@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
       healthCheck.checks.database = {
         status: "fail",
         latency_ms: Math.round(performance.now() - startTime),
-        message: `Database error: ${(error instanceof Error ? error.message : "Request failed")}`
+        message: "Database check failed"
       };
       healthCheck.status = "unhealthy";
     }
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
         status: "fail",
         pending_count: 0,
         max_allowed: 1000,
-        message: `Queue check error: ${(error instanceof Error ? error.message : "Request failed")}`
+        message: "Queue check failed"
       };
       healthCheck.status = "unhealthy";
     }
