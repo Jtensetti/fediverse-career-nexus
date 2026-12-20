@@ -1,41 +1,56 @@
-# Finish the sign-in work: what was missed
+# Finish the sign-in work, proven on the live site
 
-## What I found today (checked just now)
+## The request, rewritten
 
-- The live site on nolto.social is still the version published on 9 December. Today's sign-in fixes are saved but not live: the "Try again" step on the Mastodon and Bluesky return pages, and the Nolto logo for Bluesky's approval screen (the live Bluesky file has no logo entry).
-- The database repair is holding: 34 MB, no failed background runs since the clean-up, and every sign-in request in the last 6 hours answered in under half a second with no timeouts.
-- Google and Apple both start correctly from nolto.social. Accounts so far: email 23, Google 5, Apple 0.
-- Email sign-in shows the same "sign-in failed" message for a wrong password and for a temporary outage, so a short outage looks like a broken login.
-- Bluesky sign-in could not start earlier today because Bluesky's server was refused when reading Nolto's public sign-in file. From here the file answers normally, so this needs re-testing from Bluesky's side.
-- Google's approval screen still names Lovable, and the default address for sign-in links is still the old lovable.app address.
+Make what visitors on nolto.social actually get match what was fixed, and prove it per sign-in method. Start from the live site, the raw request logs and each provider's own answer, not from the earlier report. Close every open row in the failure table with evidence taken from the live site after publishing, or list it as open with the exact reason and who can act. Add nothing beyond sign-in.
+
+## Evidence gathered now
+
+- Live site: published 9 December (version `184082ae`). The saved code is 11 changes ahead. For sign-in, exactly three files differ: the Mastodon return page, the Bluesky return page and the public Bluesky sign-in file. So "Try again" on those two pages and the Bluesky logo are not live. The Google and Apple return page is identical live and saved.
+- Raw request logs, last 6 hours: 33 sign-in requests, all answered, slowest 0.43 s, no timeouts.
+- Database: 34 MB, 47 background runs since the clean-up, none failed.
+- Google and Apple start checks from nolto.social pass. Accounts: email 23, Google 5, Apple 0.
+- Email sign-in gives the same "sign-in failed" message for a wrong password and for a service outage.
+- The default address for sign-in links is still fediverse-career-newest.lovable.app. The settings I can reach do not include this field.
+- Bluesky: earlier today Bluesky's server was refused when reading Nolto's public sign-in file; from here the file answers normally. Not re-tested since.
 
 ## Steps
 
-1. Email sign-in: show a clear "temporarily unavailable, try again" message when the service cannot be reached, keep the typed email and password in place, and keep the existing messages for wrong password and unconfirmed email. Add a test for each of the three outcomes.
-2. Re-run the Bluesky start check. If it is still refused, record the exact refusal and time so you can match it in your DNS provider's security events; if it passes, close the item.
-3. Change the default address for sign-in links to https://nolto.social, if the sign-in settings I can reach allow it; otherwise I give you the one setting to change.
-4. Run the full checks (source audit, type check, regression tests, function checks, production build).
-5. Publish, so the fixes from today and step 1 reach nolto.social.
-6. Verify on the live site, phone and desktop size: the published version is the new one, the Bluesky file carries the logo, the Mastodon and Bluesky return pages offer "Try again" during a simulated outage, and Google, Apple and Mastodon still reach their approval pages.
-7. Update the sign-in report and the open-items list with the results.
+1. Bluesky: repeat the start request exactly as Bluesky's server receives it and keep its raw answer with a timestamp. Passing closes the row. A refusal gives you the time and path to match in your DNS provider's security events.
+2. Email sign-in: when the service cannot be reached, say so and ask to try again, keeping what was typed. Wrong password and unconfirmed email keep their messages. One test per outcome, with a simulated service.
+3. Run every check the project requires before release.
+4. Publish.
+5. Prove the release on nolto.social at phone and desktop size:
+   - the live files are the new ones, and the Bluesky file carries the logo;
+   - with a simulated outage on the last step, the Mastodon, Bluesky, Google/Apple and email paths each offer "Try again", and the one-time code is sent once only;
+   - Google, Apple and Mastodon still reach their approval pages; screenshots record what name and logo each shows.
+6. Read the raw request logs for the hour after publishing: no timeouts, no new error type.
+7. Rewrite the failure table from this evidence only, each row closed with its proof or open with its reason.
 
-## Still needs you
+## Needs you (I cannot do these)
 
-- Google's approval screen naming Nolto with the mascot: requires Nolto's own Google registration, entered under Users -> Settings -> Sign in methods -> Google. I cannot create that registration for you. Apple already names Nolto.
-- If Bluesky is still refused after step 2: allow `/oauth-client-metadata.json` through bot protection at your DNS provider.
-- A real sign-in with your own account through each method after publishing.
+- Google naming Nolto with the mascot: Nolto's own Google registration, entered under Users -> Settings -> Sign in methods -> Google. Apple already names Nolto.
+- Default address for sign-in links: set to https://nolto.social under Users -> Settings.
+- If step 1 is still refused: let `/oauth-client-metadata.json` through bot protection at your DNS provider.
+- One real sign-in per method with your own account after publishing; nothing else can confirm the full round trip.
+
+## How we know it is right
+
+- The live site serves the new version; each claim above is read from nolto.social, not from the preview.
+- Every simulated outage ends in "Try again" and a completed sign-in on the second attempt in tests, with exactly one use of the one-time code.
+- All required checks pass unchanged; none is loosened.
+- No sign-in request times out in the hour after release; the 7-day target (no timeouts, 95% within 1 s, no disk alert) is read on 27 December.
+- Anything not proven is listed as open.
 
 ## Not included
 
-- Microsoft sign-in stays off (the button appears by itself if you switch it on).
-- The profile privacy rule and the dependency audit stay as they are.
-- The 7-day measurement is read later; nothing to do today.
+Microsoft sign-in, the profile privacy rule, the dependency audit, database changes.
 
 ## Technical details
 
-- `src/pages/auth/Auth.tsx` `handleSignIn`: branch on `isAuthRetryableFetchError(error)` to a new `auth.signInUnavailable` key in all 8 locale files (key parity test); no automatic resubmission of credentials.
-- Tests in `scripts/auth-journey.test.mjs` with the mocked backend; no hosted email-producing calls.
-- Bluesky re-check: local PAR reproduction against the deployed `atproto-auth` policy, read-only for Nolto data.
-- Auth Site URL via the managed auth configuration; `SITE_URL`, `FEDERATION_DOMAIN` and the redirect allowlist are not changed.
-- Published commit today: `184082ae` (9 December); repository head: `ea078ab0`. After publish, compare the live bundle name and `/oauth-client-metadata.json` (`logo_uri`).
-- No migrations, no schedule changes.
+- `src/pages/auth/Auth.tsx` `handleSignIn`: `isAuthRetryableFetchError(error)` -> new `auth.signInUnavailable` in all 8 locales; no automatic resubmission of credentials.
+- Tests: `scripts/auth-journey.test.mjs` (mocked backend). No hosted email-producing calls, no fabricated recipients.
+- Bluesky: local Deno PAR reproduction with the deployed `atproto-auth` policy; record `error`/`error_description` only.
+- Release proof: Playwright against `https://nolto.social` with `page.route` returning 504 for `/auth/v1/verify`, `/auth/v1/user` and `/auth/v1/token`; compare the live bundle names and `logo_uri` before and after; `publish_settings` for the published version; `scripts/check-social-sign-in.mjs`, `check-gateway.mjs`.
+- Logs: `edge_logs` grouped by method, path, status, max latency; `/token` classified by grant type label only.
+- Checks: `check:source`, type check, `npm test`, `check:edge`, production build. No migrations, no schedule or auth-setting changes.
