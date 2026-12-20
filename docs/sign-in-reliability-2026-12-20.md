@@ -65,3 +65,17 @@ Email sign-in previously showed the same message for a wrong password and an unr
 Gateway log, 09:16-09:20 UTC: 23 sign-in requests, all 200, slowest 0.31 s. Six hours before: 33 requests, slowest 0.43 s, no timeouts. Database 34 MB, 47 scheduled runs since the clean-up, none failed.
 
 Still open: a real-account sign-in per method (owner); the default address for sign-in links is still `fediverse-career-newest.lovable.app` and is changed by the owner under Users -> Settings -> Advanced; the 7-day numbers are read on 27 December.
+
+## Re-check of every method, 20 December 2026, 13:17-13:21 UTC
+
+Live site, signed out, phone (390x844) and desktop (1280x1800) size. Each button was followed to the provider's own page; no real account was used.
+
+| Method | Result |
+| --- | --- |
+| Email | Works: a wrong password is refused in 0.08-0.23 s (`POST /auth/v1/token` 400), the typed address is kept |
+| Apple | Works: reaches Apple's page, which names Nolto |
+| Mastodon | Works: reaches the chosen server's sign-in page |
+| Bluesky | Start now works: `atproto-auth` 200 and Bluesky's `/oauth/authorize` reached. The page's Nolto name and logo are not confirmed, because Bluesky's page did not render in the test browser |
+| Google | Fails for everyone: Google answers `Error 400: redirect_uri_mismatch` for the return address `https://nolto.social/~oauth/callback`, which Nolto's new Google client does not list. Owner: add that exact address under Authorized redirect URIs |
+
+Backend up (auth 40 ms, database 51 ms). No 504 on sign-in requests in the previous 4 hours.

@@ -5,8 +5,8 @@ Done 2026-12-20: evidence and failure table (docs/sign-in-reliability-2026-12-20
 Done 2026-12-20 09:17 UTC: published f67cc153 (was the 9 December version); live proof of Try again on Mastodon, Bluesky, Google/Apple and email paths at phone and desktop size; email sign-in names an outage.
 
 Open:
-- [ ] (re-checked 09:15 UTC, still refused) Bluesky sign-in start fails: Bluesky's server is refused when reading /oauth-client-metadata.json on nolto.social. Waits on owner: allow that path through bot protection at the DNS provider, then re-run the start check.
-- [ ] Google approval screen names Lovable. Waits on owner: Nolto's own Google registration entered under the Google sign-in method.
+- [x] Bluesky sign-in start: works since the owner's change; 13:17-13:21 UTC the start answered 200 and reached Bluesky's approval address at phone and desktop size. Not confirmed: that Bluesky's page shows the Nolto name and logo (the page did not render in the test browser).
+- [ ] Google sign-in fails for everyone since Nolto's own Google registration was entered (seen 13:17 UTC): Google answers `Error 400: redirect_uri_mismatch`. Waits on owner: add the exact return address `https://nolto.social/~oauth/callback` under Authorized redirect URIs for that Google client, then re-run the check.
 - [ ] Default address for sign-in links still fediverse-career-newest.lovable.app. Waits on owner: Users -> Settings -> Advanced.
 - [ ] Re-measure after 24 h and 7 days: no I/O alert, no 504 on token requests, job history < 50 MB. Waits on time.
 - [ ] Real-account sign-in through each method, phone and desktop. Waits on owner.
