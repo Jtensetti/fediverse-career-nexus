@@ -222,7 +222,6 @@ test('AT Protocol resolves only the configured apex DID without upstream request
       'https://nolto.social.attacker.com/.well-known/atproto-did',
       'https://nolto.social./.well-known/atproto-did',
       'https://nolto.social:8443/.well-known/atproto-did',
-      'http://nolto.social/.well-known/atproto-did',
       'https://nolto.social/.well-known/atproto-did/unexpected',
       'https://nolto.social/.well-known/atproto-did-unexpected',
       'https://attacker.com/functions/v1/inbox/alice',
@@ -285,4 +284,42 @@ test('split gateway GET redirect preserves /confirm-email?token= exactly', async
   assert.equal(location.origin, 'https://www.nolto.social');
   assert.equal(location.pathname, '/confirm-email');
   assert.equal(location.searchParams.get('token'), 'a+b/c=d');
+});
+
+test('plain HTTP on the canonical host only upgrades to HTTPS and never reaches the website or backend', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => assert.fail('Plain HTTP must not contact an upstream');
+  try {
+    for (const mode of ['route', 'split']) {
+      const env = { GATEWAY_MODE: mode, FEDERATION_DOMAIN: 'nolto.social', SUPABASE_ORIGIN: 'https://backend.example.com', FRONTEND_ORIGIN: 'https://www.nolto.social', ATPROTO_DID: 'did:plc:abcdefghijklmnopqrstuvwx' };
+      for (const [path, expected] of [
+        ['/', 'https://nolto.social/'],
+        ['/auth?next=%2Ffeed', 'https://nolto.social/auth?next=%2Ffeed'],
+        ['/.well-known/atproto-did', 'https://nolto.social/.well-known/atproto-did'],
+        ['/functions/v1/inbox/alice', 'https://nolto.social/functions/v1/inbox/alice'],
+        ['//evil.example/x', 'https://nolto.social//evil.example/x'],
+      ]) {
+        const response = await gateway.fetch(new Request(`http://nolto.social${path}`), env);
+        assert.equal(response.status, 308, path);
+        assert.equal(response.headers.get('location'), expected);
+        assert.equal(new URL(response.headers.get('location')).hostname, 'nolto.social');
+        assert.equal(await response.text(), '');
+      }
+      // Other hosts and ports still get no redirect and no identity.
+      for (const url of ['http://www.nolto.social/', 'http://nolto.social:8080/', 'http://attacker.com/']) {
+        const response = await gateway.fetch(new Request(url), env);
+        assert.equal(response.status, 404, url);
+        assert.equal(response.headers.get('location'), null);
+      }
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test('website pages keep the referrer inside Nolto', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
+  try {
+    const response = await gateway.fetch(new Request('https://nolto.social/'), { SUPABASE_ORIGIN: 'https://backend.example.com' });
+    assert.equal(response.headers.get('referrer-policy'), 'same-origin');
+  } finally { globalThis.fetch = original; }
 });

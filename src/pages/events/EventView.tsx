@@ -238,6 +238,7 @@ export default function EventView() {
                         title={event.title}
                         frameBorder="0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        referrerPolicy="strict-origin-when-cross-origin"
                         allowFullScreen
                       ></iframe>
                     ) : event.meeting_url.includes('jitsi') || event.meeting_url.includes('meet.') ? (

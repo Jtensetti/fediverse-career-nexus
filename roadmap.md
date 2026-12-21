@@ -15,3 +15,4 @@ Open:
 - [ ] Re-check database pressure 21 and 27 December: no Disk IO alert after 2026-12-20 08:37 UTC (report in Files, database-check-2026-12-20). Waits on time.
 - [x] Starter-pack member lists: signed-in members only in Lovable Cloud; isolated tests preserve public pack information and deny unverified sessions.
 - [ ] Existing dependency audit fails on high/critical advisories, including dependencies with no compatible fix. Not expanded into unrelated authentication/library upgrades in this privacy-rule task.
+- [ ] Internetkollen (2026-12-21): HTTP -> HTTPS upgrade (308) and `Referrer-Policy: same-origin` are in deploy/nolto-gateway.mjs with tests. Waits on owner: deploy the gateway (`npm run deploy` in deploy/), then re-test http://nolto.social. Also owner-only: CAA record in DNS, signing security.txt. Left as is on purpose: `frame-src https:` (events embed self-hosted Jitsi), `style-src 'unsafe-inline'`.

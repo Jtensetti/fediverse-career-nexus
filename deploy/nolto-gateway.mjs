@@ -73,7 +73,9 @@ function hardenWebsite(upstream, env) {
   response.headers.delete('Last-Modified');
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Other sites never learn which Nolto page a member came from. An embed that
+  // needs the site name (YouTube) asks for it on its own iframe.
+  response.headers.set('Referrer-Policy', 'same-origin');
   return response;
 }
 async function realtimeResponse(request, env, url) {
@@ -146,6 +148,13 @@ export default {
     if (!publicHostname(domain)) return unavailable();
     // A misconfigured extra route must never publish the apex identity on a
     // different host, or forward its requests to the federation backend.
+    // Plain HTTP on the canonical host only upgrades to HTTPS: no identity,
+    // website or backend response is ever served without TLS. The host comes
+    // from configuration and the path is appended to it, so //evil.example in a
+    // path cannot change the destination.
+    if (url.protocol === 'http:' && !url.port && url.hostname === domain) {
+      return new Response(null, { status: 308, headers: { Location: `https://${domain}${url.pathname}${url.search}`, 'Cache-Control': 'public, max-age=3600' } });
+    }
     if (url.protocol !== 'https:' || url.port || url.hostname !== domain) return identityResponse(request, 'Not found', 404);
     if (url.pathname.startsWith('/.well-known/atproto-did')) {
       if (url.pathname !== '/.well-known/atproto-did') return identityResponse(request, 'Not found', 404);
