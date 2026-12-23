@@ -56,7 +56,7 @@ try {
     }
     if (failures) throw new Error('Managed migration replay failed');
     console.log(`PASS: ${selected.length} historical and ${journal.entries.length} managed migrations replayed into an empty database.`);
-    for (const script of ['fresh-install/assertions.sql', 'article-author-assertions.sql']) {
+    for (const script of ['fresh-install/assertions.sql', 'article-author-assertions.sql', 'like-notification-assertions.sql']) {
       const checks = psql(['-f', join(root, 'scripts/test-support', script)], db);
       process.stdout.write(checks.stdout);
       if (checks.status !== 0) { failures++; console.error('FAIL '+script+'\n' + checks.stderr.trim()); break; }

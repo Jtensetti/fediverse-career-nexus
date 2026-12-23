@@ -71,6 +71,20 @@
       "when": 1798059832955,
       "tag": "0009_dsa_upheld_after_ended_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798064893283,
+      "tag": "0010_like_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798065279093,
+      "tag": "0011_reply_reactions_readable",
+      "breakpoints": true
     }
   ]
 }
