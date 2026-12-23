@@ -98,6 +98,7 @@ export function ReportDialog({
           }
         </DialogDescription>
       </DialogHeader>
+      <a href="/dsa" className="text-sm underline">{t("report.illegalDSA", "Report illegal content (DSA)")}</a>
       
       <div className="space-y-4 py-4">
         <div className="space-y-3">

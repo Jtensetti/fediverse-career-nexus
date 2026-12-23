@@ -10,6 +10,8 @@ export default function LegalDocument({ kind, embedded = false }: { kind: LegalK
   const load = (k: LegalKind) => t(`legalDocs.${k}`, { returnObjects: true }) as LegalDocumentContent;
   const doc = load(kind);
   const content = <article className="prose dark:prose-invert max-w-none">
+    {kind === "terms" && <p><Link className="underline" to="/terms/2027-01-23">{sv ? "Nya villkor från 23 januari 2027" : "New terms from 23 January 2027"}</Link></p>}
+    <p><Link className="underline" to="/dsa">{sv ? "Moderering och anmälan (DSA)" : "Moderation and reporting (DSA)"}</Link></p>
     {doc.sections.map(([heading, text]) => <section key={heading} className="mb-8"><h2>{heading}</h2><p>{text}</p></section>)}
     <section><h2>{t("ui.legalDocument.contact")}</h2><p>{legalOperator}<br /><a href={`mailto:${legalContact}`}>{legalContact}</a></p></section>
   </article>;

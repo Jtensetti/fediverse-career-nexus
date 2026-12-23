@@ -1,3 +1,5 @@
+import Policy, { Notice } from "./components/legal/Policy";
+import LegalDocument from "./components/legal/LegalDocument";
 import SocialCallback from '@/pages/auth/SocialCallback';
 import React, { lazy, Suspense } from "react";
 
@@ -186,6 +188,7 @@ function RoutedContent() {
                 <SessionExpiryWarning />
                 <SignInProfileImport />
                 <AlertBanner />
+                <Notice />
                 <RouteContent>
                   <Suspense fallback={<RouteFallback />}>
                   <Routes>
@@ -203,6 +206,9 @@ function RoutedContent() {
                     <Route path="/conversation-guide" element={<ConversationGuide />} />
                     <Route path="/my-reviews" element={<ProtectedRoute><MyContentReviews /></ProtectedRoute>} />
                     <Route path="/privacy" element={<PrivacyPolicy />} />
+                    <Route path="/terms/2027-01-23" element={<Policy />} />
+                    <Route path="/terms/2026-09-22" element={<LegalDocument kind="terms" />} />
+                    <Route path="/dsa" element={<Policy dsa />} />
                     <Route path="/terms" element={<TermsOfService />} />
                     <Route path="/code-of-conduct" element={<CodeOfConductPage />} />
                     <Route path="/instance-guidelines" element={<InstanceGuidelinesPage />} />

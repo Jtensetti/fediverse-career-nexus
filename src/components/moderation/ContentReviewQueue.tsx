@@ -117,6 +117,12 @@ export default function ContentReviewQueue({ own = false }: { own?: boolean }) {
     <h2 className="text-xl font-semibold">{t(own ? 'contentCare.myReviews' : 'contentCare.queueTitle')}</h2>
     <p className="text-muted-foreground">{t(own ? 'contentCare.ownQueueIntro' : 'contentCare.queueIntro')}</p>
     <Link className="inline-block text-sm text-primary underline" to="/conversation-guide">{t('contentCare.guideLink')}</Link>
+    {own ? <Link to="/dsa" className="underline">DSA</Link> : <details>
+      <summary>DSA · Beslutsstöd / Decision checklist</summary>
+      <p>Bekräfta anmälan med ärendenummer. Svara separat till parterna. Skydda anmälarens identitet. Dokumentera även beslut utan åtgärd.</p>
+      <textarea className="w-full border bg-background p-3" aria-label="DSA" rows={10} defaultValue={["Ärende och datum / Case and date", "Innehåll, fakta och källa / Content, facts and source", "Åtgärd, område och tidsperiod / Measure, territory and duration", "Lag eller regel och skäl / Law or rule and explanation", "Automatik vid upptäckt och beslut / Automated detection and decision tools", "Omprövning / Review: jtensetti@protonmail.com · https://nolto.social/dsa", "Andra rättsmedel / Other remedies, including courts"].join("\n")} />
+      <p>Lokalt utkast. Sparas eller skickas inte automatiskt. / Local draft only. Save and send manually.</p>
+    </details>}
     {query.isLoading && <p role="status">{t('common.loading')}</p>}
     {query.isError && <div role="alert"><p>{t('contentCare.queueFailed')}</p><Button variant="outline" onClick={() => void query.refetch()}>{t('common.retry')}</Button></div>}
     {query.data?.length === 0 && <p>{t('contentCare.queueEmpty')}</p>}

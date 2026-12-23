@@ -64,6 +64,7 @@ const Footer = () => {
                   <li><Link to="/conversation-guide" className="text-muted-foreground hover:text-secondary">{t("contentCare.guideTitle")}</Link></li>
                   <li><Link to="/trust-center" className="text-muted-foreground hover:text-primary">{t("trust.title")}</Link></li>
                   <li><Link to="/privacy" className="text-muted-foreground hover:text-secondary transition-colors">{t("footer.privacyPolicy", "Privacy Policy")}</Link></li>
+                  <li><Link to="/dsa">DSA</Link></li>
                   <li><Link to="/terms" className="text-muted-foreground hover:text-secondary transition-colors">{t("footer.termsOfService", "Terms of Service")}</Link></li>
                   <li><Link to="/code-of-conduct" className="text-muted-foreground hover:text-secondary transition-colors">{t("footer.codeOfConduct", "Code of Conduct")}</Link></li>
                   <li><Link to="/instance-guidelines" className="text-muted-foreground hover:text-secondary transition-colors">{t("footer.instanceGuidelines", "Instance Guidelines")}</Link></li>
@@ -88,6 +89,7 @@ const Footer = () => {
             </div>
             <div className="flex flex-wrap justify-center gap-4 sm:gap-6 items-center">
               <LanguageSelector />
+              <Link to="/dsa">DSA</Link>
               <Link to="/terms" className="text-sm text-muted-foreground hover:text-secondary transition-colors">{t("footer.terms", "Terms")}</Link>
               <Link to="/privacy" className="text-sm text-muted-foreground hover:text-secondary transition-colors">{t("footer.privacy", "Privacy")}</Link>
               <Link to="/cookies" className="text-sm text-muted-foreground hover:text-secondary transition-colors">{t("footer.cookies", "Cookies")}</Link>
