@@ -45,6 +45,7 @@ const MfaRecoveryQueue = lazy(() => import('@/components/moderation/MfaRecoveryQ
 
 import StatCard from '@/components/moderation/StatCard';
 const AutoBlocksList = lazy(() => import('@/components/moderation/AutoBlocksList'));
+const DsaCenter = lazy(() => import('@/components/dsa/DsaCenter'));
 
 import { tx } from "@/i18n/tx";
 function QuickAction({ 
@@ -218,6 +219,7 @@ export default function ModerationDashboard() {
                   {tx("ui.moderationDashboard.oversikt")}
                 </TabsTrigger>
                 <TabsTrigger value="content-review">{t("contentCare.queueTitle")}</TabsTrigger>
+                <TabsTrigger value="dsa">DSA</TabsTrigger>
                 <TabsTrigger value="reports" className="gap-2">
                   <Flag className="h-4 w-4" />
                   {tx("ui.moderationDashboard.rapporter")}
@@ -330,6 +332,7 @@ export default function ModerationDashboard() {
 
             {/* Reports Tab */}
             <TabsContent value="content-review"><ContentReviewQueue /></TabsContent>
+            <TabsContent value="dsa"><Suspense fallback={<LoadingFallback />}><DsaCenter isAdmin={isAdmin} /></Suspense></TabsContent>
             <TabsContent value="reports">
               <Card>
                 <CardHeader>

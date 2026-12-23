@@ -24,7 +24,7 @@ export default function Navbar() {
 }
 
 function MemberNavbar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
@@ -81,6 +81,7 @@ function MemberNavbar() {
             <DropdownMenuItem asChild><Link to="/profile"><UserRound className="mr-2 h-4 w-4" />{t("nav.profile")}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/profile/edit"><Settings className="mr-2 h-4 w-4" />{t("common.settings")}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/my-reviews">{t("contentCare.myReviews")}</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/dsa/cases">{i18n.language.startsWith("sv") ? "Mina anmälningar och beslut" : "My reports and decisions"}</Link></DropdownMenuItem>
             {hasAccess && <><DropdownMenuItem asChild><Link to="/moderation">{t("nav.moderation")}</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/admin/instances">{t("nav.instanceManagement")}</Link></DropdownMenuItem></>}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void logout()} className="text-destructive"><LogOut className="mr-2 h-4 w-4" />{t("auth.logout")}</DropdownMenuItem>
@@ -97,6 +98,7 @@ function MemberNavbar() {
               {links.map(link => <NavLink key={link.to} to={link.to} onClick={() => setOpen(false)} className={({ isActive }) => `rounded-lg px-4 py-3 text-sm ${isActive ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}>{link.label}</NavLink>)}
               <Link to="/profile/edit" onClick={() => setOpen(false)} className="mt-3 border-t px-4 py-3 text-sm">{t("common.settings")}</Link>
               <Link to="/my-reviews" onClick={() => setOpen(false)} className="px-4 py-3 text-sm">{t("contentCare.myReviews")}</Link>
+              <Link to="/dsa/cases" onClick={() => setOpen(false)} className="px-4 py-3 text-sm">{i18n.language.startsWith("sv") ? "Mina anmälningar och beslut" : "My reports and decisions"}</Link>
               <button onClick={() => void logout()} className="px-4 py-3 text-left text-sm text-destructive">{t("auth.logout")}</button>
             </nav>
             <div className="mt-2 border-t px-2 pt-4"><LanguageSelector className="w-full" /></div>

@@ -113,6 +113,9 @@ export function NotificationBell() {
             navigate(profilePath);
           }
           break;
+        case 'dsa_case':
+          navigate('/dsa/cases');
+          break;
         case 'reply':
           // For replies, navigate to the parent post with highlight parameter
           // The content field may contain parentId for direct navigation

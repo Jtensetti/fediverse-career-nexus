@@ -106,6 +106,9 @@ export default function Notifications() {
         case 'post':
           navigate(`/post/${notification.object_id}`);
           break;
+        case 'dsa_case':
+          navigate('/dsa/cases');
+          break;
         case 'reply':
           // For reactions to replies, navigate to the parent post with the reply highlighted
           if (contentData.parentId) {

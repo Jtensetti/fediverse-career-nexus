@@ -55,7 +55,7 @@ export function ReportDialog({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
 }: ReportDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [internalOpen, setInternalOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
@@ -100,6 +100,7 @@ export function ReportDialog({
         </DialogDescription>
       </DialogHeader>
       <Link to="/dsa" className="text-sm underline">{t("report.illegalDSA")}</Link>
+      <Link to="/dsa/cases" className="text-sm underline">{i18n.language.startsWith("sv") ? "Följ dina anmälningar och beslut" : "Follow your reports and decisions"}</Link>
       
       <div className="space-y-4 py-4">
         <div className="space-y-3">

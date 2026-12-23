@@ -44,6 +44,8 @@ const JobManage = lazy(() => import("./pages/jobs/JobManage"));
 const FederatedFeedPage = lazy(() => import("./pages/federation/FederatedFeed"));
 const ConversationGuide = lazy(() => import('./pages/legal/ConversationGuide'));
 const MyContentReviews = lazy(() => import('./pages/moderation/MyContentReviews'));
+const DsaCaseLink = lazy(() => import('./pages/dsa/DsaCaseLink'));
+const MyDsaCases = lazy(() => import('./pages/dsa/MyDsaCases'));
 const AtprotoCallback = lazy(() => import('./pages/auth/AtprotoCallback'));
 const AuthCallback = lazy(() => import("./pages/auth/AuthCallback"));
 const AuthRecovery = lazy(() => import("./pages/auth/AuthRecovery"));
@@ -209,6 +211,8 @@ function RoutedContent() {
                     <Route path="/terms/2027-01-23" element={<Policy />} />
                     <Route path="/terms/2026-09-22" element={<LegalDocument kind="terms" />} />
                     <Route path="/dsa" element={<Policy dsa />} />
+                    <Route path="/dsa/case" element={<DsaCaseLink />} />
+                    <Route path="/dsa/cases" element={<ProtectedRoute><MyDsaCases /></ProtectedRoute>} />
                     <Route path="/terms" element={<TermsOfService />} />
                     <Route path="/code-of-conduct" element={<CodeOfConductPage />} />
                     <Route path="/instance-guidelines" element={<InstanceGuidelinesPage />} />
