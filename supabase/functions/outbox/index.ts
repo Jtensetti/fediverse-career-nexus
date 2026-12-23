@@ -16,8 +16,11 @@ export async function handler(req: Request): Promise<Response> {
     const page = pageValue === null ? 0 : Number(pageValue);
     if (!Number.isSafeInteger(page) || page < 0 || (pageValue !== null && page < 1) || page > 10000) return jsonResponse({ error: "Invalid page" }, 400);
     const base = buildOutboxUrl(username);
-    const query = db.from("federation_public_objects").select("*", { count: "exact" }).eq("attributed_to", loaded.actor.id);
-    const { data, count, error } = await query.order("published_at", { ascending: false }).order("id").range(page ? (page - 1) * 20 : 0, page ? page * 20 - 1 : 0);
+    // Counted on its own: asking for a page past the end together with an exact count is an error in the database API.
+    const { count, error: countError } = await db.from("federation_public_objects").select("id", { count: "exact", head: true }).eq("attributed_to", loaded.actor.id);
+    if (countError) throw countError;
+    const { data, error } = page ? await db.from("federation_public_objects").select("*").eq("attributed_to", loaded.actor.id)
+      .order("published_at", { ascending: false }).order("id").range((page - 1) * 20, page * 20 - 1) : { data: [], error: null };
     if (error) throw error;
     const body = page ? {
       "@context": CONTEXT, id: `${base}?page=${page}`, type: "OrderedCollectionPage", partOf: base,

@@ -1,72 +1,39 @@
-import { HttpError, requireAdmin } from "../_shared/user-auth.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { HttpError, requestBody, requireAdmin } from "../_shared/user-auth.ts";
+import { federationHeaders, jsonResponse, serviceClient } from "../_shared/local-actor.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const headers = { ...federationHeaders, "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
 
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL") ?? "",
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-);
-
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response(null, { headers });
   try {
     await requireAdmin(req);
+    const params = new URL(req.url).searchParams, type = params.get("type");
+    if (!type) throw new HttpError(400, "type required");
+    const [table, column] = type === "domain" ? ["blocked_domains", "host"] : ["blocked_actors", "actor_url"];
+    const list = serviceClient().from(table);
+    if (req.method === "GET") {
+      const { data, error } = await list.select("*");
+      if (error) throw error;
+      return jsonResponse(data);
+    }
+    if (req.method === "POST") {
+      const body = await requestBody(req, 8192);
+      if (typeof body[column] !== "string" || !body[column]) throw new HttpError(400, `${column} required`);
+      const { error } = await list.upsert({ [column]: body[column], reason: body.reason }, { onConflict: column });
+      if (error) throw error;
+      return jsonResponse({ success: true });
+    }
+    if (req.method === "DELETE") {
+      const target = params.get("target");
+      if (!target) throw new HttpError(400, "target required");
+      const { error } = await list.delete().eq(column, target);
+      if (error) throw error;
+      return jsonResponse({ success: true });
+    }
+    throw new HttpError(405, "Method not allowed");
   } catch (error) {
-    return new Response(JSON.stringify({ error: error instanceof HttpError ? error.message : "Authentication unavailable" }), {
-      status: error instanceof HttpError ? error.status : 503,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    if (error instanceof HttpError) return jsonResponse({ error: error.message }, error.status);
+    console.error("Block list request failed", error);
+    return jsonResponse({ error: "The request could not be completed" }, 500);
   }
-
-  const url = new URL(req.url);
-  const type = url.searchParams.get('type');
-  if (!type) {
-    return new Response(JSON.stringify({ error: 'type required' }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
-  }
-
-  if (req.method === 'GET') {
-    const table = type === 'domain' ? 'blocked_domains' : 'blocked_actors';
-    const { data, error } = await supabase.from(table).select('*');
-    if (error) {
-      return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    return new Response(JSON.stringify(data), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
-
-  if (req.method === 'POST') {
-    const body = await req.json();
-    const { error } = type === 'domain'
-      ? await supabase.from('blocked_domains').upsert({ host: body.host, reason: body.reason })
-      : await supabase.from('blocked_actors').upsert({ actor_url: body.actor_url, reason: body.reason });
-    if (error) {
-      return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
-
-  if (req.method === 'DELETE') {
-    const target = url.searchParams.get('target');
-    if (!target) {
-      return new Response(JSON.stringify({ error: 'target required' }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const table = type === 'domain' ? 'blocked_domains' : 'blocked_actors';
-    const column = type === 'domain' ? 'host' : 'actor_url';
-    const { error } = await supabase.from(table).delete().eq(column, target);
-    if (error) {
-      return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  }
-
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
