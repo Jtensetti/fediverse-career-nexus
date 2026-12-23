@@ -7,8 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { staffCase, staffDecide, staffImplement, staffOpen, staffQueue, staffTriage, type StaffCase } from "@/services/dsa/dsaService";
-import { BASIS, IMPLEMENTATION, KIND, MEASURES, PRIORITY, REVIEW, SOURCE, STATUS, date, dateTime, label, useTr, type Tr } from "./lang";
+import { staffApplyContent, staffCase, staffDecide, staffEndRestriction, staffImplement, staffOpen, staffQueue, staffTriage, type StaffCase } from "@/services/dsa/dsaService";
+import { BASIS, IMPLEMENTATION, KIND, MEASURES, OUTCOME, PRIORITY, PROOF, REVIEW, SOURCE, STATUS, date, dateTime, durationText, label, useTr, type Tr } from "./lang";
+
+const HIDES = ["visibility_restricted", "content_removed"];
+const BANS = ["account_suspended", "account_terminated"];
+const CONTENT_KIND: Record<string, [string, string]> = { post: ["Inlägg", "Post"], article: ["Artikel", "Article"], comment: ["Kommentar", "Comment"] };
 
 type Pairs = Record<string, [string, string]>;
 function Pick({ id, text, value, onChange, options, tr }: { id: string; text: string; value: string; onChange: (value: string) => void; options: Pairs; tr: Tr }) {
@@ -24,13 +28,15 @@ function Field({ id, text, value, onChange, rows }: { id: string; text: string; 
 function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr }) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ["dsa-case", id], queryFn: () => staffCase(id) });
-  const [triage, setTriage] = useState({ priority: "", assignee: "", affected_username: "", due_at: "", note: "" });
-  const empty = { measure: "none", review_result: "upheld", basis: "rules", basis_reference: "", facts: "", explanation: "", reporter_note: "", scope: "", duration: "", automated_detection: false };
+  const [triage, setTriage] = useState({ priority: "", assignee: "", affected_username: "", due_at: "", note: "", content_type: "post", content_id: "" });
+  const empty = { measure: "none", review_result: "upheld", basis: "rules", basis_reference: "", facts: "", explanation: "", reporter_note: "", scope: "", duration_days: "", duration_indefinite: false, automated_detection: false };
   const [decision, setDecision] = useState(empty);
   const [done, setDone] = useState("");
+  const [unverified, setUnverified] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [error, setError] = useState("");
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["dsa-case", id] }), client.invalidateQueries({ queryKey: ["dsa-queue"] })]);
-  const run = useMutation({ mutationFn: (work: () => Promise<unknown>) => work(), onSuccess: () => { setError(""); void refresh(); }, onError: (problem: Error) => setError(problem.message) });
+  const run = useMutation({ mutationFn: (work: () => Promise<unknown>) => work(), onSuccess: () => { setError(""); setSeen(false); setUnverified(false); void refresh(); }, onError: (problem: Error) => setError(problem.message) });
   if (query.isLoading) return <p role="status">{tr("Hämtar ärendet…", "Loading the case…")}</p>;
   if (query.isError || !query.data) return <p role="alert">{tr("Ärendet kunde inte hämtas.", "The case could not be loaded.")}</p>;
   const data: StaffCase = query.data;
@@ -46,6 +52,16 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
     : decidedBefore ? tr("Du har redan beslutat i ärendet. Någon annan måste ompröva.", "You already decided in this case. Someone else must review it.")
     : data.next_level === 3 && !isAdmin ? tr("Den andra omprövningen görs av en administratör.", "The second review is done by an administrator.") : "";
   const set = (key: keyof typeof empty) => (value: string) => setDecision({ ...decision, [key]: value });
+  const content = data.content;
+  const latestLevel = data.next_level - 1;
+  const banRelated = (measure: string) => BANS.includes(measure) || data.decisions.some(x => x.implementation === "implemented" && BANS.includes(x.measure));
+  const restricts = (!review || decision.review_result !== "upheld") && !["none", "warning"].includes(decision.measure);
+  const stateLine = content?.supported ? [
+    content.deleted ? tr("borttaget av ägaren", "deleted by its owner") : content.status === "published" ? tr("synligt", "visible") : content.status === "pending" ? tr("väntar på vanlig granskning", "waiting for the ordinary check") : tr("dolt", "hidden"),
+    content.hidden_by_this_case ? tr("dolt av det här ärendet", "hidden by this case") : "",
+    content.hidden_by_other_case ? tr("dolt av ett annat ärende", "hidden by another case") : "",
+    content.edited_since_hidden ? tr("ändrat av ägaren efter att det doldes", "edited by its owner after it was hidden") : "",
+  ].filter(Boolean).join(" · ") : "";
   return <div className="space-y-6">
     <header className="space-y-2">
       <h3 className="break-all font-mono font-semibold">{c.ref}</h3>
@@ -74,6 +90,7 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
       if (triage.assignee) changes.assignee = triage.assignee.replace(/^@/, "");
       if (triage.affected_username) changes.affected_username = triage.affected_username.replace(/^@/, "");
       if (triage.due_at) changes.due_at = new Date(triage.due_at).toISOString();
+      if (triage.content_id.trim()) { changes.content_type = triage.content_type; changes.content_id = triage.content_id.trim(); }
       run.mutate(() => staffTriage(id, changes));
     }}>
       <h4 className="font-semibold sm:col-span-2">{tr("Bedömning och fördelning", "Triage and assignment")}</h4>
@@ -81,6 +98,10 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
       <div className="grid gap-1"><Label htmlFor={`d-${id}`}>{tr("Måldatum", "Target date")}</Label><Input id={`d-${id}`} type="date" value={triage.due_at} onChange={event => setTriage({ ...triage, due_at: event.target.value })} /></div>
       <Field id={`a-${id}`} text={tr("Handläggare (användarnamn)", "Assignee (username)")} value={triage.assignee} onChange={value => setTriage({ ...triage, assignee: value })} />
       {data.decisions.length === 0 && <Field id={`f-${id}`} text={tr("Berörd person (lokalt användarnamn)", "Affected person (local username)")} value={triage.affected_username} onChange={value => setTriage({ ...triage, affected_username: value })} />}
+      {data.decisions.length === 0 && <>
+        <Pick id={`ct-${id}`} text={tr("Lokalt innehåll som ärendet gäller", "Local item the case is about")} value={triage.content_type} onChange={value => setTriage({ ...triage, content_type: value })} options={CONTENT_KIND} tr={tr} />
+        <Field id={`ci-${id}`} text={tr("Innehållets id (lämna tomt om det inte är lokalt)", "Item id (leave empty when it is not local)")} value={triage.content_id} onChange={value => setTriage({ ...triage, content_id: value })} />
+      </>}
       <div className="sm:col-span-2"><Field id={`n-${id}`} text={tr("Intern anteckning", "Internal note")} value={triage.note} onChange={value => setTriage({ ...triage, note: value })} rows={2} /></div>
       <div><Button type="submit" variant="outline" disabled={run.isPending}>{tr("Spara", "Save")}</Button></div>
     </form>}
@@ -89,17 +110,39 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
       <h4 className="font-semibold">{d.level === 1 ? tr("Beslut", "Decision") : `${tr("Omprövning", "Review")} ${d.level - 1}`}{" · "}{dateTime(d.created_at)}{" · "}{d.decider ? `@${d.decider}` : "–"}</h4>
       {d.review_result && <p>{label(tr, REVIEW, d.review_result)}</p>}
       <p>{tr("Åtgärd", "Measure")}{": "}{label(tr, MEASURES, d.measure)}{" · "}{tr("Grund", "Basis")}{": "}{label(tr, BASIS, d.basis)}{d.basis_reference ? ` – ${d.basis_reference}` : ""}</p>
-      {(d.scope || d.duration) && <p>{d.scope}{d.duration ? ` · ${d.duration}` : ""}</p>}
+      {(d.scope || durationText(tr, d)) && <p>{d.scope}{durationText(tr, d) ? ` · ${durationText(tr, d)}` : ""}</p>}
       <p className="whitespace-pre-wrap">{tr("Fakta", "Facts")}{": "}{d.facts}</p>
       <p className="whitespace-pre-wrap">{tr("Skäl till berörd", "Reasons to the affected person")}{": "}{d.explanation}</p>
       {d.reporter_note && <p className="whitespace-pre-wrap">{tr("Besked till anmälaren", "Note to the reporter")}{": "}{d.reporter_note}</p>}
-      <p><Badge variant={d.implementation === "pending_manual" ? "destructive" : "secondary"}>{label(tr, IMPLEMENTATION, d.implementation)}</Badge>{d.implementation_note ? ` ${d.implementation_note}` : ""}</p>
-      {d.implementation === "pending_manual" && !c.own_party && <form className="grid gap-2 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffImplement(d.id!, done).then(() => setDone(""))); }}>
-        <p>{tr("Nolto genomför inget automatiskt. Gör åtgärden eller återställningen med de vanliga verktygen (avstängningar, rapporter, federation) och anteckna sedan här vad som gjordes. En avstängning eller ett hävande kontrolleras mot listan över avstängningar.", "Nolto carries out nothing automatically. Apply the measure or the restoration with the usual tools (bans, reports, federation), then record here what was done. A suspension or its lifting is checked against the ban list.")}</p>
+      <p><Badge variant={d.implementation === "pending_manual" ? "destructive" : "secondary"}>{label(tr, IMPLEMENTATION, d.implementation)}</Badge>{d.implementation === "implemented" && d.implementation_outcome ? ` ${label(tr, OUTCOME, d.implementation_outcome)}` : ""}{d.implementation === "implemented" && d.implementation_proof ? ` (${label(tr, PROOF, d.implementation_proof)})` : ""}{d.implementation_note ? ` · ${d.implementation_note}` : ""}</p>
+      {d.implementation === "pending_manual" && !c.own_party && d.level === latestLevel && (content?.supported && (HIDES.includes(d.measure) || content.hidden_by_this_case) ? <form className="grid gap-2 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffApplyContent(d.id!, content.revision)); }}>
+        <p className="font-medium">{HIDES.includes(d.measure) ? tr("Dölj innehållet", "Hide the content") : tr("Återställ innehållet", "Restore the content")}</p>
+        <p>{tr("Nolto kontrollerar innehållet, ägaren, aktuell version och andra ärenden och genomför sedan åtgärden i samma steg. Läget just nu", "Nolto checks the item, its owner, its current version and other cases, then carries out the action in the same step. State right now")}{": "}{stateLine}</p>
+        {content.hidden_by_other_case && !HIDES.includes(d.measure) && <p>{tr("Ett annat ärende döljer också innehållet. Det förblir dolt tills det ärendet också hävs.", "Another case also hides this item. It stays hidden until that case is lifted too.")}</p>}
+        {content.deleted && <p>{tr("Innehållet är borttaget av ägaren. Inget kommer att döljas eller återställas; det antecknas som det är.", "The item was deleted by its owner. Nothing will be hidden or restored; that is recorded as it is.")}</p>}
+        <div className="flex items-start gap-3"><Checkbox id={`ok-${id}-${d.level}`} checked={seen} onCheckedChange={value => setSeen(value === true)} className="mt-1" />
+          <Label htmlFor={`ok-${id}-${d.level}`} className="font-normal">{tr("Jag har sett innehållet som det ser ut nu och bekräftar åtgärden.", "I have looked at the item as it is now and confirm the action.")}</Label></div>
+        <div><Button type="submit" disabled={run.isPending || !seen}>{HIDES.includes(d.measure) ? tr("Dölj nu", "Hide now") : tr("Återställ nu", "Restore now")}</Button></div>
+      </form> : <form className="grid gap-2 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffImplement(d.id!, done, unverified).then(() => setDone(""))); }}>
+        <p>{banRelated(d.measure)
+          ? tr("Stäng av kontot eller häv avstängningen med de vanliga verktygen och anteckna det sedan här. Nolto kontrollerar det mot listan över avstängningar och vägrar om det inte stämmer.", "Suspend the account or lift the suspension with the usual tools, then record it here. Nolto checks it against the ban list and refuses if it does not match.")
+          : tr("Nolto kan inte kontrollera den här åtgärden. Genomför den själv och anteckna vad som gjordes. Den sparas som en uppgift från dig, inte som kontrollerad.", "Nolto cannot check this measure. Carry it out yourself and record what was done. It is stored as your statement, not as verified.")}</p>
         <Field id={`i-${id}-${d.level}`} text={tr("Vad gjordes?", "What was done?")} value={done} onChange={setDone} rows={2} />
-        <div><Button type="submit" disabled={run.isPending}>{tr("Anteckna som genomfört", "Record as carried out")}</Button></div>
-      </form>}
+        {!banRelated(d.measure) && <div className="flex items-start gap-3"><Checkbox id={`un-${id}-${d.level}`} checked={unverified} onCheckedChange={value => setUnverified(value === true)} className="mt-1" />
+          <Label htmlFor={`un-${id}-${d.level}`} className="font-normal">{tr("Jag har själv genomfört detta och förstår att Nolto inte har kontrollerat det.", "I carried this out myself and understand that Nolto has not checked it.")}</Label></div>}
+        <div><Button type="submit" disabled={run.isPending || (!banRelated(d.measure) && !unverified)}>{tr("Anteckna som genomfört", "Record as carried out")}</Button></div>
+      </form>)}
     </section>)}
+
+    {content && <section className="space-y-2 text-sm"><h4 className="font-semibold">{tr("Innehållets läge enligt Nolto", "State of the item according to Nolto")}</h4>
+      <p>{content.supported ? stateLine : tr("Kan inte kontrolleras av Nolto: ärendet pekar inte på ett lokalt inlägg, en artikel eller en kommentar som tillhör den berörda. Åtgärder antecknas för hand.", "Cannot be checked by Nolto: the case does not point at a local post, article or comment owned by the affected person. Measures are recorded by hand.")}</p>
+      {(data.restrictions ?? []).filter(x => x.period_ended).map(x => <form key={x.id} className="grid gap-2 rounded-lg border border-destructive p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffEndRestriction(x.id, content.revision)); }}>
+        <p>{tr("Tiden för begränsningen gick ut", "The period of the restriction ended")}{" "}{date(x.ends_at)}{". "}{tr("Den hävs inte av sig själv.", "It is not lifted by itself.")}</p>
+        <div className="flex items-start gap-3"><Checkbox id={`end-${x.id}`} checked={seen} onCheckedChange={value => setSeen(value === true)} className="mt-1" />
+          <Label htmlFor={`end-${x.id}`} className="font-normal">{tr("Jag har sett innehållet som det ser ut nu och bekräftar att begränsningen hävs.", "I have looked at the item as it is now and confirm that the restriction is lifted.")}</Label></div>
+        <div><Button type="submit" disabled={run.isPending || !seen}>{tr("Häv begränsningen", "Lift the restriction")}</Button></div>
+      </form>)}
+    </section>}
 
     {data.appeals.length > 0 && <section className="space-y-2 text-sm"><h4 className="font-semibold">{tr("Begärda omprövningar", "Review requests")}</h4>
       {data.appeals.map(appeal => <div key={appeal.id} className="rounded-lg bg-muted p-3">
@@ -112,6 +155,8 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
       event.preventDefault();
       const payload: Record<string, unknown> = { ...decision };
       if (!review) delete payload.review_result; else if (decision.review_result === "upheld") delete payload.measure;
+      delete payload.duration_days; delete payload.duration_indefinite;
+      if (restricts) { if (decision.duration_indefinite) payload.duration_indefinite = true; else if (decision.duration_days) payload.duration_days = Number(decision.duration_days); }
       run.mutate(() => staffDecide(id, payload).then(() => setDecision(empty)));
     }}>
       <h4 className="font-semibold sm:col-span-2">{review ? tr("Omprövning", "Review") : tr("Beslut med skäl", "Decision with reasons")}</h4>
@@ -120,13 +165,16 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
       <Pick id={`b-${id}`} text={tr("Grund", "Basis")} value={decision.basis} onChange={set("basis")} options={BASIS} tr={tr} />
       <Field id={`br-${id}`} text={tr("Lagrum eller regel", "Legal provision or rule")} value={decision.basis_reference} onChange={set("basis_reference")} />
       <Field id={`sc-${id}`} text={tr("Omfattning (vad, var)", "Scope (what, where)")} value={decision.scope} onChange={set("scope")} />
-      <Field id={`du-${id}`} text={tr("Varaktighet", "Duration")} value={decision.duration} onChange={set("duration")} />
+      {restricts && <div className="grid gap-2"><Label htmlFor={`du-${id}`}>{tr("Varaktighet i dagar (krävs, eller välj tills vidare)", "Duration in days (required, or choose indefinite)")}</Label>
+        <Input id={`du-${id}`} type="number" min={1} max={3650} disabled={decision.duration_indefinite} value={decision.duration_days} onChange={event => setDecision({ ...decision, duration_days: event.target.value })} />
+        <div className="flex items-center gap-3"><Checkbox id={`di-${id}`} checked={decision.duration_indefinite} onCheckedChange={value => setDecision({ ...decision, duration_indefinite: value === true, duration_days: "" })} />
+          <Label htmlFor={`di-${id}`} className="font-normal">{tr("Tills vidare", "Indefinite")}</Label></div></div>}
       <div className="sm:col-span-2"><Field id={`fa-${id}`} text={tr("Fakta och omständigheter (nämn aldrig anmälaren)", "Facts and circumstances (never name the reporter)")} value={decision.facts} onChange={set("facts")} rows={3} /></div>
       <div className="sm:col-span-2"><Field id={`ex-${id}`} text={tr("Skäl: varför innehållet är olagligt eller bryter mot reglerna, eller varför ingen åtgärd vidtas", "Reasons: why the content is illegal or breaks the rules, or why no action is taken")} value={decision.explanation} onChange={set("explanation")} rows={3} /></div>
-      <div className="sm:col-span-2"><Field id={`rn-${id}`} text={tr("Besked till anmälaren (skickas bara till anmälaren)", "Note to the reporter (sent to the reporter only)")} value={decision.reporter_note} onChange={set("reporter_note")} rows={2} /></div>
+      <div className="sm:col-span-2"><Field id={`rn-${id}`} text={tr("Besked till anmälaren: vad vi kom fram till och varför, minst 20 tecken (skickas bara till anmälaren)", "Note to the reporter: what we concluded and why, at least 20 characters (sent to the reporter only)")} value={decision.reporter_note} onChange={set("reporter_note")} rows={2} /></div>
       <div className="flex items-start gap-3 sm:col-span-2"><Checkbox id={`au-${id}`} checked={decision.automated_detection} onCheckedChange={value => setDecision({ ...decision, automated_detection: value === true })} className="mt-1" />
         <Label htmlFor={`au-${id}`} className="font-normal">{tr("Innehållet upptäcktes med automatiska verktyg. Beslutet fattas alltid av en människa.", "The content was detected with automated tools. The decision is always made by a person.")}</Label></div>
-      <p className="text-sm text-muted-foreground sm:col-span-2">{tr("Anmälaren och den berörda får var sitt besked. Den berörda får fakta, grund, omfattning och skäl men aldrig anmälan eller vem som anmält. En åtgärd genomförs inte av beslutet; anteckna den efteråt.", "The reporter and the affected person each get their own notice. The affected person gets facts, basis, scope and reasons, never the notice or who reported. A decision does not carry out the measure; record that afterwards.")}</p>
+      <p className="text-sm text-muted-foreground sm:col-span-2">{tr("Anmälaren och den berörda får var sitt besked. Den berörda får fakta, grund, omfattning och skäl men aldrig anmälan eller vem som anmält. Beslutet genomför ingenting: efteråt bekräftar du att innehållet döljs eller återställs, eller antecknar det som gjorts för hand. Vid omprövning kan åtgärd, omfattning eller varaktighet ändras.", "The reporter and the affected person each get their own notice. The affected person gets facts, basis, scope and reasons, never the notice or who reported. The decision carries out nothing: afterwards you confirm that the content is hidden or restored, or record what was done by hand. A review may change the measure, the scope or the duration.")}</p>
       <div><Button type="submit" disabled={run.isPending}>{review ? tr("Avgör omprövningen", "Decide the review") : tr("Fatta beslut", "Decide")}</Button></div>
     </form>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -178,6 +226,7 @@ export default function DsaCases({ isAdmin }: { isAdmin: boolean }) {
         {item.open_appeal && <Badge>{tr("Omprövning", "Review")}</Badge>}
         {item.review_blocked && <Badge variant="destructive">{tr("Blockerad", "Blocked")}</Badge>}
         {item.pending_implementation && <Badge variant="destructive">{tr("Ej genomfört", "Not carried out")}</Badge>}
+        {item.restriction_ended && <Badge variant="destructive">{tr("Tid ute", "Period ended")}</Badge>}
         <span className="text-muted-foreground">{tr("mål", "target")}{" "}{date(item.due_at)}{item.assignee ? ` · @${item.assignee}` : ""}</span>
       </button>
       {selected === item.id && <div className="border-t p-4"><CaseDetail id={item.id} isAdmin={isAdmin} tr={tr} /></div>}

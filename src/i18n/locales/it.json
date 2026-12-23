@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Record da eliminare: {{count}}",
     "cleanupComplete": "Record eliminati: {{count}}",
     "cacheRefreshed": "Dati degli account aggiornati nella cache: {{count}}",
+    "handledAsCase": "Questa segnalazione è gestita come un caso. Decidi nella scheda DSA, dove si registrano i motivi e si informano entrambe le parti.",
     "reportStatusUpdated": "Lo stato della segnalazione è stato aggiornato.",
     "welcomeName": "Ti diamo il benvenuto, {{name}}!",
     "postCreateFailed": "Non è stato possibile pubblicare il tuo post. Riprova."

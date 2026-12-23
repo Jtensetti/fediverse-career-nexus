@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Records to remove: {{count}}",
     "cleanupComplete": "Records removed: {{count}}",
     "cacheRefreshed": "Cached account records refreshed: {{count}}",
+    "handledAsCase": "This report is handled as a case. Decide it under the DSA tab, where the reasons are recorded and both sides are notified.",
     "reportStatusUpdated": "Report status updated.",
     "welcomeName": "Welcome, {{name}}!",
     "postCreateFailed": "Your post could not be published. Try again."

@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Registros que se eliminarían: {{count}}",
     "cleanupComplete": "Registros eliminados: {{count}}",
     "cacheRefreshed": "Cuentas actualizadas en la caché: {{count}}",
+    "handledAsCase": "Este informe se tramita como un caso. Decídalo en la pestaña DSA, donde se registran los motivos y se informa a ambas partes.",
     "reportStatusUpdated": "Se ha actualizado el estado de la denuncia.",
     "welcomeName": "¡Te damos la bienvenida, {{name}}!",
     "postCreateFailed": "No se pudo publicar tu mensaje. Inténtalo de nuevo."

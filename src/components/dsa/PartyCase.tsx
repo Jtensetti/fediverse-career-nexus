@@ -4,7 +4,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import type { PartyView } from "@/services/dsa/dsaService";
-import { BASIS, IMPLEMENTATION, MEASURES, REVIEW, STATUS, date, label, type Tr } from "./lang";
+import { BASIS, IMPLEMENTATION, MEASURES, OUTCOME, PROOF, REVIEW, STATUS, date, durationText, label, type Tr } from "./lang";
 
 /** One side's view of a case: the reporter's or the affected person's, never both. */
 export default function PartyCase({ view, tr, onReview }: { view: PartyView; tr: Tr; onReview: (statement: string) => Promise<{ review_blocked: boolean } | string> }) {
@@ -35,13 +35,13 @@ export default function PartyCase({ view, tr, onReview }: { view: PartyView; tr:
       {d.review_result && <p>{label(tr, REVIEW, d.review_result)}</p>}
       <p>{tr("Åtgärd", "Measure")}{": "}{label(tr, MEASURES, d.measure)}</p>
       {d.scope && <p>{tr("Omfattning", "Scope")}{": "}{d.scope}</p>}
-      {d.duration && <p>{tr("Varaktighet", "Duration")}{": "}{d.duration}</p>}
+      {durationText(tr, d) && <p>{tr("Varaktighet", "Duration")}{": "}{durationText(tr, d)}</p>}
       {d.facts && <p className="whitespace-pre-wrap">{tr("Fakta och omständigheter", "Facts and circumstances")}{": "}{d.facts}</p>}
       {d.source_kind && <p>{tr("Hur vi fick kännedom", "How we learned of it")}{": "}{d.source_kind === "notice" ? tr("en anmälan från någon annan (vi lämnar inte ut vem)", "a notice from someone else (we do not disclose who)") : d.source_kind === "authority_order" ? tr("ett myndighetsbeslut", "an order from an authority") : tr("vår egen granskning", "our own review")}</p>}
       {d.basis !== "none" && <p>{tr("Grund", "Basis")}{": "}{label(tr, BASIS, d.basis)}{d.basis_reference ? ` – ${d.basis_reference}` : ""}</p>}
       {d.explanation && <p className="whitespace-pre-wrap">{tr("Skäl", "Reasons")}{": "}{d.explanation}</p>}
       <p>{d.automated_detection ? tr("Automatiska verktyg användes för att upptäcka innehållet.", "Automated tools were used to detect the content.") : tr("Inga automatiska verktyg användes för att upptäcka innehållet.", "No automated tools were used to detect the content.")}{" "}{tr("Beslutet fattades av en människa.", "The decision was made by a person.")}</p>
-      {d.implementation !== "not_required" && <p><Badge variant={d.implementation === "implemented" ? "secondary" : "destructive"}>{label(tr, IMPLEMENTATION, d.implementation)}</Badge></p>}
+      {d.implementation !== "not_required" && <p><Badge variant={d.implementation === "pending_manual" ? "destructive" : "secondary"}>{label(tr, IMPLEMENTATION, d.implementation)}</Badge>{d.implementation === "implemented" && d.implementation_outcome ? ` ${label(tr, OUTCOME, d.implementation_outcome)}` : ""}{d.implementation === "implemented" && d.implementation_proof ? ` (${label(tr, PROOF, d.implementation_proof)})` : ""}</p>}
     </section>)}
     {view.appeal_open && <p role="status" className="text-sm">{view.review_blocked
       ? tr("Omprövning är begärd men kan inte påbörjas: det finns just nu ingen annan granskare än den som redan beslutat. Ärendet ligger kvar tills en oberoende granskare finns.", "A review is requested but cannot start: right now there is no reviewer other than the one who already decided. The case waits until an independent reviewer is available.")

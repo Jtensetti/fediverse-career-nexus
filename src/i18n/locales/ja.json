@@ -4276,6 +4276,7 @@
     "cleanupPreview": "削除予定のレコード数：{{count}}",
     "cleanupComplete": "削除したレコード数：{{count}}",
     "cacheRefreshed": "キャッシュを更新したアカウント数：{{count}}",
+    "handledAsCase": "この報告はケースとして処理されます。DSAタブで決定してください。理由が記録され、双方に通知されます。",
     "reportStatusUpdated": "通報のステータスを更新しました。",
     "welcomeName": "{{name}}さん、ようこそ！",
     "postCreateFailed": "投稿を公開できませんでした。もう一度お試しください。"

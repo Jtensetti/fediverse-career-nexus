@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Te verwijderen records: {{count}}",
     "cleanupComplete": "Verwijderde records: {{count}}",
     "cacheRefreshed": "Bijgewerkte accountgegevens in de cache: {{count}}",
+    "handledAsCase": "Deze melding wordt als zaak behandeld. Beslis onder het tabblad DSA; daar worden de redenen vastgelegd en krijgen beide partijen bericht.",
     "reportStatusUpdated": "De status van de melding is bijgewerkt.",
     "welcomeName": "Welkom, {{name}}!",
     "postCreateFailed": "Uw bericht kon niet worden gepubliceerd. Probeer het opnieuw."

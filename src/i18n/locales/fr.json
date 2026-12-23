@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Enregistrements à supprimer : {{count}}",
     "cleanupComplete": "Enregistrements supprimés : {{count}}",
     "cacheRefreshed": "Fiches de compte actualisées dans le cache : {{count}}",
+    "handledAsCase": "Ce signalement est traité comme un dossier. Décidez-en dans l’onglet DSA, où les motifs sont consignés et les deux parties informées.",
     "reportStatusUpdated": "Le statut du signalement a été mis à jour.",
     "welcomeName": "Bienvenue, {{name}} !",
     "postCreateFailed": "Votre publication n’a pas pu être publiée. Réessayez."

@@ -1,21 +1,16 @@
-import { UserFacingError } from '@/lib/userFacingError';
 import { dateLocale } from "@/lib/locale";
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 
-import { Flag, Check, X, Trash2, AlertTriangle, Ban } from "lucide-react";
+import { Flag, AlertTriangle, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getFlaggedContent, updateReportStatus, deleteFlaggedContent, FlaggedContent } from "@/services/moderation/moderationService";
+import { getFlaggedContent, FlaggedContent } from "@/services/moderation/moderationService";
 import { UserBanDialog } from "./UserBanDialog";
 import { RetainedReportReview } from './RetainedReportReview';
 
@@ -32,21 +27,6 @@ export function FlaggedContentList() {
 
   const { data: reports, isLoading } = useQuery({
     queryKey: ["flagged-content", statusFilter], queryFn: () => getFlaggedContent(statusFilter),
-  });
-
-  const updateStatusMutation = useMutation({
-    mutationFn: async ({ reportId, status }: { reportId: string; status: "pending" | "reviewed" | "resolved" | "dismissed" }) => {
-      if (!await updateReportStatus(reportId, status)) throw new UserFacingError('ui.moderationService.kundeInteUppdateraRapport');
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["flagged-content"] }); queryClient.invalidateQueries({ queryKey: ["moderation-stats"] }); },
-  });
-
-  const deleteContentMutation = useMutation({
-    mutationFn: async ({ contentType, contentId, reportId }: { contentType: string; contentId: string; reportId: string }) => {
-      if (!await deleteFlaggedContent(contentType, contentId)) throw new UserFacingError('ui.moderationService.kundeInteRaderaInnehall');
-      if (!await updateReportStatus(reportId, "resolved", "delete")) throw new UserFacingError('ui.moderationService.kundeInteUppdateraRapport');
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["flagged-content"] }); queryClient.invalidateQueries({ queryKey: ["moderation-stats"] }); },
   });
 
   const getContentTypeColor = (type: string) => {
@@ -142,30 +122,8 @@ export function FlaggedContentList() {
                   <RetainedReportReview reportId={report.id} />}
 
                 {report.status === "pending" && (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Button size="sm" variant="outline" onClick={() => updateStatusMutation.mutate({ reportId: report.id, status: "dismissed" })} disabled={updateStatusMutation.isPending}>
-                      <X className="h-4 w-4 mr-1" />{tx("ui.flaggedContentList.avfarda")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => updateStatusMutation.mutate({ reportId: report.id, status: "reviewed" })} disabled={updateStatusMutation.isPending}>
-                      <Check className="h-4 w-4 mr-1" />{tx("ui.flaggedContentList.markeraGranskad")}
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button size="sm" variant="destructive"><Trash2 className="h-4 w-4 mr-1" />{tx("ui.flaggedContentList.taBortInnehall")}</Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{tx("reviewUI.deleteContentQuestion")}</AlertDialogTitle>
-                          <AlertDialogDescription>{['post', 'article'].includes(report.content_type)
-                            ? tx("ui.flaggedContentList.innehalletDoljsDirektOch")
-                            : tx("ui.flaggedContentList.dettaTarPermanentBort")}</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{tx("ui.flaggedContentList.avbryt")}</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteContentMutation.mutate({ contentType: report.content_type, contentId: report.content_id, reportId: report.id })}>{tx("ui.flaggedContentList.taBort")}</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <p className="basis-full text-sm text-muted-foreground">{tx("reviewUI.handledAsCase")}</p>
                     <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => handleBanUser(report)}>
                       <Ban className="h-4 w-4 mr-1" />{tx("ui.flaggedContentList.blockeraAnvandare")}
                     </Button>

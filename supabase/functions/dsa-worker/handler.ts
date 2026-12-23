@@ -9,12 +9,14 @@ export interface Decision {
   level: number; created_at: string; measure: string; review_result: string | null; basis: string; basis_reference: string | null;
   automated_detection: boolean; automated_decision: boolean; implementation: string;
   facts: string | null; source_kind: string | null; explanation: string | null; scope: string | null; duration: string | null;
+  duration_days?: number | null; duration_indefinite?: boolean;
 }
 export interface PartyView { ref: string; party: "reporter" | "affected"; decisions: Decision[]; appeal_until: string | null; can_appeal: boolean }
 export interface OutboxRow {
-  id: string; party: "reporter" | "affected" | "operator"; template: "receipt" | "decision" | "implemented" | "operator_case" | "operator_appeal";
+  id: string; party: "reporter" | "affected" | "operator"; template: "receipt" | "decision" | "implemented" | "restriction_ended" | "operator_case" | "operator_appeal";
   attempts: number; ref: string; case_kind: string; case_source: string; created_at: string; email: string | null;
   decision_level: number | null; view: PartyView | null;
+  outcome?: string | null; proof?: string | null;
 }
 export interface WorkerDeps {
   enabled: boolean; site: string; contact: string;
@@ -45,6 +47,20 @@ const SOURCE: Record<string, [string, string]> = {
   notice: ["En anmälan från någon annan (vi lämnar inte ut vem)", "A notice from someone else (we do not disclose who)"],
   own_initiative: ["Vår egen granskning", "Our own review"], authority_order: ["Ett myndighetsbeslut", "An order from an authority"],
 };
+// What really happened, as the database recorded it. Never a claim that content is visible again
+// unless the database made it so.
+const OUTCOME: Record<string, [string, string]> = {
+  hidden: ["Innehållet är nu dolt för alla utom dig.", "The content is now hidden from everyone but you."],
+  restored: ["Innehållet är synligt igen.", "The content is visible again."],
+  restored_to_review: ["Begränsningen i det här ärendet är hävd. Innehållet väntar på Noltos vanliga granskning innan det visas igen.", "The restriction in this case has been lifted. The content is waiting for Nolto's ordinary check before it is shown again."],
+  earlier_rejection_remains: ["Begränsningen i det här ärendet är hävd. Innehållet hade redan stoppats i en tidigare granskning och visas därför inte.", "The restriction in this case has been lifted. The content had already been stopped in an earlier check and is therefore not shown."],
+  other_restriction_remains: ["Begränsningen i det här ärendet är hävd. Innehållet är fortfarande dolt på grund av ett annat ärende.", "The restriction in this case has been lifted. The content is still hidden because of another case."],
+  content_deleted: ["Innehållet var redan borttaget och har inte återställts.", "The content had already been deleted and has not been restored."],
+  ban_active: ["Kontot är avstängt.", "The account is suspended."],
+  ban_lifted: ["Avstängningen av kontot är hävd.", "The suspension of the account has been lifted."],
+};
+const duration = (d: Decision, lang: 0 | 1) => d.duration_indefinite ? (lang === 0 ? "tills vidare" : "indefinite")
+  : d.duration_days ? (lang === 0 ? `${d.duration_days} dagar` : `${d.duration_days} days`) : d.duration;
 const pick = (table: Record<string, [string, string]>, key: string | null | undefined, lang: 0 | 1) => (key && table[key] ? table[key][lang] : "–");
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "–");
 
@@ -55,7 +71,7 @@ function decisionLines(view: PartyView, d: Decision, lang: 0 | 1): string[] {
   lines.push(`${sv ? "Åtgärd" : "Measure"}: ${pick(MEASURES, d.measure, lang)}`);
   if (view.party === "affected") {
     if (d.scope) lines.push(`${sv ? "Omfattning" : "Scope"}: ${d.scope}`);
-    if (d.duration) lines.push(`${sv ? "Varaktighet" : "Duration"}: ${d.duration}`);
+    if (duration(d, lang)) lines.push(`${sv ? "Varaktighet" : "Duration"}: ${duration(d, lang)}`);
     lines.push(`${sv ? "Fakta och omständigheter" : "Facts and circumstances"}: ${d.facts ?? "–"}`);
     lines.push(`${sv ? "Hur vi fick kännedom" : "How we learned of it"}: ${pick(SOURCE, d.source_kind, lang)}`);
   }
@@ -67,6 +83,9 @@ function decisionLines(view: PartyView, d: Decision, lang: 0 | 1): string[] {
   if (d.implementation === "pending_manual") lines.push(sv
     ? "Beslutet är ännu inte genomfört. Det görs manuellt och du får besked när det är klart."
     : "The decision has not been carried out yet. That is done manually and you will be told when it is done.");
+  if (d.implementation === "superseded") lines.push(sv
+    ? "Det här beslutet genomfördes aldrig och har ersatts av ett senare beslut."
+    : "This decision was never carried out and has been replaced by a later decision.");
   return lines;
 }
 function redress(view: PartyView, link: string, contact: string, lang: 0 | 1): string[] {
@@ -105,10 +124,22 @@ export function dsaMail(row: OutboxRow, link: string | null, site: string, conta
   };
   const decision = view.decisions.find(d => d.level === row.decision_level) ?? view.decisions.at(-1);
   if (!decision) throw new Error("decision_missing");
-  if (row.template === "implemented") return {
-    subject: `Nolto: beslut genomfört / decision carried out ${row.ref}`,
-    text: both(lang => [lang === 0 ? `Beslutet i ärende ${row.ref} är nu genomfört: ${pick(MEASURES, decision.measure, 0)}.` : `The decision in case ${row.ref} has now been carried out: ${pick(MEASURES, decision.measure, 1)}.`, link!, ...footer(lang)]),
-  };
+  if (row.template === "implemented" || row.template === "restriction_ended") {
+    const ended = row.template === "restriction_ended";
+    const known = row.outcome ? OUTCOME[row.outcome] : undefined;
+    return {
+      subject: `Nolto: ${ended ? "begränsning upphörd / restriction ended" : "beslut genomfört / decision carried out"} ${row.ref}`,
+      text: both(lang => [
+        ended ? (lang === 0 ? `Tiden för begränsningen i ärende ${row.ref} har gått ut.` : `The period of the restriction in case ${row.ref} has ended.`)
+          : (lang === 0 ? `Beslutet i ärende ${row.ref} (${pick(MEASURES, decision.measure, 0)}) är genomfört.` : `The decision in case ${row.ref} (${pick(MEASURES, decision.measure, 1)}) has been carried out.`),
+        known ? known[lang] : (lang === 0
+          ? "En medarbetare har antecknat att detta är gjort. Nolto har inte kunnat kontrollera det automatiskt."
+          : "A staff member has recorded that this was done. Nolto could not check it automatically."),
+        ...(known && row.proof === "system" ? [lang === 0 ? "Nolto har själv genomfört och kontrollerat detta." : "Nolto carried this out and checked it itself."] : []),
+        ...(known && row.proof === "ban_list" ? [lang === 0 ? "Detta är kontrollerat mot listan över avstängningar." : "This was checked against the list of suspensions."] : []),
+        link!, ...footer(lang)]),
+    };
+  }
   return {
     subject: `Nolto: ${decision.review_result ? "omprövning klar / review completed" : "beslut / decision"} ${row.ref}`,
     text: both(lang => [lang === 0 ? `Beslut i ärende ${row.ref}, ${day(decision.created_at)}` : `Decision in case ${row.ref}, ${day(decision.created_at)}`, "",
@@ -119,8 +150,10 @@ export function dsaMail(row: OutboxRow, link: string | null, site: string, conta
 export interface WorkerResult { success: true; dryRun: boolean; enabled: boolean; queue: Record<string, number>; claimed: number; sent: number; failed: number; skipped: number; erased: number }
 export async function runDsaWorker(deps: WorkerDeps, options: { dryRun: boolean }): Promise<WorkerResult> {
   const result: WorkerResult = { success: true, dryRun: options.dryRun || !deps.enabled, enabled: deps.enabled, queue: await deps.pending(), claimed: 0, sent: 0, failed: 0, skipped: 0, erased: 0 };
-  if (result.dryRun) return result;
+  // An explicit dry run changes nothing. Erasure does not depend on the mail switch.
+  if (options.dryRun) return result;
   result.erased = await deps.retention();
+  if (!deps.enabled) return result;
   const rows = await deps.claim(10);
   result.claimed = rows.length;
   for (const row of rows) {

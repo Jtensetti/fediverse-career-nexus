@@ -1314,6 +1314,83 @@ export type Database = {
         }
         Relationships: []
       }
+      dsa_content_restrictions: {
+        Row: {
+          case_id: string
+          content_id: string
+          content_kind: string
+          decision_id: string
+          ends_at: string | null
+          hidden_at: string
+          hidden_by: string
+          id: string
+          lift_outcome: string | null
+          lift_reason: string | null
+          lifted_at: string | null
+          lifted_by: string | null
+          lifted_decision_id: string | null
+          revision_at_hide: string
+          underlying_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          content_id: string
+          content_kind: string
+          decision_id: string
+          ends_at?: string | null
+          hidden_at?: string
+          hidden_by: string
+          id?: string
+          lift_outcome?: string | null
+          lift_reason?: string | null
+          lifted_at?: string | null
+          lifted_by?: string | null
+          lifted_decision_id?: string | null
+          revision_at_hide: string
+          underlying_status: string
+        }
+        Update: {
+          case_id?: string
+          content_id?: string
+          content_kind?: string
+          decision_id?: string
+          ends_at?: string | null
+          hidden_at?: string
+          hidden_by?: string
+          id?: string
+          lift_outcome?: string | null
+          lift_reason?: string | null
+          lifted_at?: string | null
+          lifted_by?: string | null
+          lifted_decision_id?: string | null
+          revision_at_hide?: string
+          underlying_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_content_restrictions_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_content_restrictions_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_content_restrictions_lifted_decision_id_fkey"
+            columns: ["lifted_decision_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_decisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dsa_decisions: {
         Row: {
           affected_notified: boolean
@@ -1325,11 +1402,15 @@ export type Database = {
           created_at: string
           decided_by: string
           duration: string | null
+          duration_days: number | null
+          duration_indefinite: boolean
           explanation: string
           facts: string
           id: string
           implementation: string
           implementation_note: string | null
+          implementation_outcome: string | null
+          implementation_proof: string | null
           implemented_at: string | null
           implemented_by: string | null
           level: number
@@ -1351,11 +1432,15 @@ export type Database = {
           created_at?: string
           decided_by: string
           duration?: string | null
+          duration_days?: number | null
+          duration_indefinite?: boolean
           explanation: string
           facts: string
           id?: string
           implementation: string
           implementation_note?: string | null
+          implementation_outcome?: string | null
+          implementation_proof?: string | null
           implemented_at?: string | null
           implemented_by?: string | null
           level: number
@@ -1376,11 +1461,15 @@ export type Database = {
           created_at?: string
           decided_by?: string
           duration?: string | null
+          duration_days?: number | null
+          duration_indefinite?: boolean
           explanation?: string
           facts?: string
           id?: string
           implementation?: string
           implementation_note?: string | null
+          implementation_outcome?: string | null
+          implementation_proof?: string | null
           implemented_at?: string | null
           implemented_by?: string | null
           level?: number
@@ -5648,6 +5737,11 @@ export type Database = {
         Args: { p_id: string; p_type: string }
         Returns: string
       }
+      dsa_content_row: {
+        Args: { p_id: string; p_kind: string; p_lock: boolean }
+        Returns: Record<string, unknown>
+      }
+      dsa_content_state: { Args: { p_case: string }; Returns: Json }
       dsa_file_appeal: {
         Args: { p_case: string; p_party: string; p_statement: string }
         Returns: Json
@@ -5666,6 +5760,17 @@ export type Database = {
           p_detail?: Json
           p_kind: string
           p_order: string
+        }
+        Returns: undefined
+      }
+      dsa_mark_implemented: {
+        Args: {
+          p_action: string
+          p_decision: string
+          p_note: string
+          p_outcome: string
+          p_proof: string
+          p_uid: string
         }
         Returns: undefined
       }
@@ -5706,8 +5811,20 @@ export type Database = {
       dsa_require_staff: { Args: { p_admin?: boolean }; Returns: string }
       dsa_retention: { Args: Record<PropertyKey, never>; Returns: number }
       dsa_reviewer_available: { Args: { p_case: string }; Returns: boolean }
+      dsa_set_content_status: {
+        Args: { p_id: string; p_kind: string; p_status: string }
+        Returns: undefined
+      }
+      dsa_staff_apply_content: {
+        Args: { p: Json; p_decision: string }
+        Returns: Json
+      }
       dsa_staff_case: { Args: { p_case: string }; Returns: Json }
       dsa_staff_decide: { Args: { p: Json; p_case: string }; Returns: Json }
+      dsa_staff_end_restriction: {
+        Args: { p: Json; p_restriction: string }
+        Returns: Json
+      }
       dsa_staff_implement: {
         Args: { p: Json; p_decision: string }
         Returns: undefined

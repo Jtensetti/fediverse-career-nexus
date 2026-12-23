@@ -43,6 +43,13 @@
       "when": 1798057343587,
       "tag": "0005_dsa_notice_and_action_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798058817940,
+      "tag": "0006_dsa_rollout_fixes",
+      "breakpoints": true
     }
   ]
 }

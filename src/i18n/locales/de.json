@@ -4276,6 +4276,7 @@
     "cleanupPreview": "Zu löschende Datensätze: {{count}}",
     "cleanupComplete": "Gelöschte Datensätze: {{count}}",
     "cacheRefreshed": "Aktualisierte Kontoeinträge im Cache: {{count}}",
+    "handledAsCase": "Diese Meldung wird als Fall bearbeitet. Entscheiden Sie im Reiter DSA; dort werden die Gründe festgehalten und beide Seiten informiert.",
     "reportStatusUpdated": "Der Status der Meldung wurde aktualisiert.",
     "welcomeName": "Willkommen, {{name}}!",
     "postCreateFailed": "Ihr Beitrag konnte nicht veröffentlicht werden. Versuchen Sie es erneut."

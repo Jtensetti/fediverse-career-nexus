@@ -4284,6 +4284,7 @@
     "cleanupPreview": "Poster som skulle tas bort: {{count}}",
     "cleanupComplete": "Borttagna poster: {{count}}",
     "cacheRefreshed": "Uppdaterade kontoposter i cacheminnet: {{count}}",
+    "handledAsCase": "Rapporten handläggs som ett ärende. Fatta beslut under fliken DSA; där dokumenteras skälen och båda parter får besked.",
     "reportStatusUpdated": "Anmälans status har uppdaterats.",
     "welcomeName": "Välkommen, {{name}}!",
     "postCreateFailed": "Ditt inlägg kunde inte publiceras. Försök igen."

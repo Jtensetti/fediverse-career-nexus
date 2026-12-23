@@ -104,6 +104,35 @@ Deno.test("while mail is switched off, or in a dry run, nothing is claimed or se
   }
 });
 
+Deno.test("old cases are erased even while mail is off, but an explicit dry run changes nothing", async () => {
+  let runs = 0;
+  const off = harness([row({})], { enabled: false, retention: async () => { runs++; return 2; } });
+  const result = await runDsaWorker(off.deps, { dryRun: false });
+  assertEquals([runs, result.erased, off.claims(), off.sends.length], [1, 2, 0, 0]);
+  const dry = harness([row({})], { retention: async () => { runs++; return 2; } });
+  assertEquals([(await runDsaWorker(dry.deps, { dryRun: true })).erased, runs], [0, 1]);
+});
+
+Deno.test("a carried-out notice says what really happened and how it was checked", () => {
+  const view: PartyView = { ...affectedView, decisions: [...affectedView.decisions, { ...affectedView.decisions[0], level: 2, review_result: "reversed", measure: "none", implementation: "implemented" }] };
+  const mail = (over: Partial<OutboxRow>) => dsaMail(row({ party: "affected", template: "implemented", view, decision_level: 2, ...over }), "L", "https://[REDACTED]", "c@real-mail.se").text;
+  assert(mail({ outcome: "restored", proof: "system" }).includes("The content is visible again.") && mail({ outcome: "restored", proof: "system" }).includes("checked it itself"));
+  assert(mail({ outcome: "ban_lifted", proof: "ban_list" }).includes("suspension of the account has been lifted"));
+  for (const outcome of ["content_deleted", "other_restriction_remains", "earlier_rejection_remains", "restored_to_review"]) assert(!/visible again|synligt igen/.test(mail({ outcome, proof: "system" })), outcome);
+  const manual = mail({ outcome: null, proof: "manual" });
+  assert(manual.includes("could not check it automatically") && !/visible again|lifted/.test(manual));
+  const ended = dsaMail(row({ party: "affected", template: "restriction_ended", view: affectedView, outcome: "other_restriction_remains", proof: "system" }), "L", "https://[REDACTED]", "c@real-mail.se");
+  assert(ended.subject.includes("restriction ended") && ended.text.includes("still hidden because of another case"));
+});
+
+Deno.test("durations are written out in both languages and a replaced decision is named as such", () => {
+  const view: PartyView = { ...affectedView, decisions: [{ ...affectedView.decisions[0], duration_days: 7, duration: "7 days", implementation: "superseded" }] };
+  const text = dsaMail(row({ party: "affected", view }), "L", "https://[REDACTED]", "c@real-mail.se").text;
+  assert(text.includes("7 dagar") && text.includes("7 days") && text.includes("never carried out"));
+  const open = dsaMail(row({ party: "affected", view: { ...affectedView, decisions: [{ ...affectedView.decisions[0], duration_indefinite: true, duration: "indefinite" }] } }), "L", "https://[REDACTED]", "c@real-mail.se").text;
+  assert(open.includes("tills vidare") && open.includes("indefinite"));
+});
+
 Deno.test("each message goes to its own recipient with its own link", async () => {
   const h = harness([row({ id: "r" }), row({ id: "a", party: "affected", view: affectedView, email: "affected@real-mail.se" }), row({ id: "o", party: "operator", template: "operator_case", view: null, email: null })]);
   const result = await runDsaWorker(h.deps, { dryRun: false });
