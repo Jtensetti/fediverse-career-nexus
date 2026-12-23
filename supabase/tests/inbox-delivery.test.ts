@@ -1,0 +1,204 @@
+// Runs the deployed inbox and delivery worker with real signatures against a small in-memory
+// stand-in for the database API. No network is used; an unexpected request fails the test.
+import { strict as assert } from 'node:assert';
+import { generateRsaKeyPair, signRequest } from '../functions/_shared/http-signature.ts';
+
+const BACKEND = 'https://backend.example', PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
+const ALICE = 'https://peer.example/users/alice', MALLORY = 'https://evil.example/users/mallory', BLOCKED = 'https://blocked.example/users/x';
+const MOVED = 'https://new.example/users/alice', TRAP = 'https://evil.example/users/trap';
+const local = (name: string) => `https://nolto.social/functions/v1/actor/${name}`;
+const keys = await generateRsaKeyPair();
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+// Real columns of the table that the code once read a missing column from.
+const CACHE_COLUMNS = ['id', 'actor_url', 'actor_data', 'created_at', 'expires_at', 'hit_count', 'last_accessed_at'];
+
+function store() {
+  const tables: Record<string, Row[]> = {
+    actors: ['ann', 'ben'].map(name => ({ id: `${name}-actor`, user_id: `${name}-user`, preferred_username: name, is_remote: false,
+      status: 'active', manually_approves_followers: false, private_key: keys.privateKey, public_key: keys.publicKey })),
+    public_profiles: ['ann', 'ben'].map(name => ({ id: `${name}-user`, username: name })),
+    profiles: ['ann', 'ben'].map(name => ({ id: `${name}-user`, deleted_at: null })),
+    blocked_domains: [{ host: 'blocked.example', status: 'blocked' }],
+  };
+  const likes: Row[] = [];
+  let failing = '', next = 0;
+  const table = (name: string) => tables[name] ??= [];
+  const error = (status: number, code: string, message: string) => Response.json({ code, message, details: null, hint: null }, { status });
+  const read = (row: Row, path: string) => path.split(/->>?/).reduce((value, key) => value?.[key], row);
+  const matches = (row: Row, params: URLSearchParams) => [...params].every(([column, filter]) => {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(column)) return true;
+    const [, operator, operand] = /^(\w+)\.(.*)$/s.exec(filter)!, value = read(row, column);
+    if (operator === 'eq') return String(value) === operand;
+    if (operator === 'is') return String(value ?? null) === operand;
+    if (operator === 'in') return operand.slice(1, -1).split(',').map(item => item.replace(/^"|"$/g, '')).includes(String(value));
+    if (operator === 'cs') return JSON.parse(operand).object.id === value?.object?.id;
+    throw new Error(`Unexpected filter ${column}=${filter}`);
+  });
+  const respond = (rows: Row[], req: Request) => {
+    if (!req.headers.get('accept')?.includes('pgrst.object')) return Response.json(rows, { headers: { 'content-range': `0-${rows.length}/${rows.length}` } });
+    return rows.length === 1 ? Response.json(rows[0]) : error(406, 'PGRST116', 'Not one row');
+  };
+  const rpc: Record<string, (args: Row) => unknown> = {
+    mastodon_rate_limit: () => true, instance_auto_blocked: () => false, record_instance_offense: () => false, actor_id_to_partition_key: () => 3,
+    record_remote_like: args => { likes.push(args); return null; }, undo_remote_interaction: () => null, privacy_object_is_active: () => true,
+    claim_federation_items: args => table('federation_queue_partitioned').filter(item => item.status === 'pending' && item.partition_key === args.p_partition),
+  };
+  async function handle(req: Request): Promise<Response> {
+    const url = new URL(req.url), name = url.pathname.replace('/rest/v1/', '');
+    if (name.startsWith('rpc/')) return Response.json(rpc[name.slice(4)](await req.json()));
+    if (name === failing) return error(500, 'XX000', 'database unavailable');
+    const body = ['POST', 'PATCH'].includes(req.method) ? await req.json() : null, rows = table(name);
+    const used = [...(url.searchParams.get('select') ?? '').split(','), ...[body ?? {}].flat().flatMap(Object.keys)].map(column => column.trim()).filter(column => column && column !== '*');
+    if (name === 'remote_actors_cache' && used.some(column => !CACHE_COLUMNS.includes(column))) return error(400, '42703', 'column does not exist');
+    if (req.method === 'POST') {
+      const conflict = url.searchParams.get('on_conflict')?.split(',') ?? (name === 'remote_actors_cache' ? ['actor_url'] : []);
+      const written: Row[] = [];
+      for (const item of [body].flat()) {
+        const existing = conflict.length ? rows.find(row => conflict.every(column => row[column] === item[column])) : undefined;
+        if (existing && req.headers.get('prefer')?.includes('ignore-duplicates')) continue;
+        if (existing && !url.searchParams.has('on_conflict')) return error(409, '23505', 'duplicate key');
+        if (existing) { Object.assign(existing, item); written.push(existing); continue; }
+        const row = { id: `row-${++next}`, created_at: new Date().toISOString(), deleted_at: null, moderation_status: 'published', ...item };
+        rows.push(row); written.push(row);
+      }
+      return respond(written, req);
+    }
+    const hits = rows.filter(row => matches(row, url.searchParams));
+    if (req.method === 'DELETE') tables[name] = rows.filter(row => !hits.includes(row));
+    if (req.method === 'PATCH') for (const row of hits) Object.assign(row, body);
+    if (name === 'outgoing_follows') return respond(hits.map(row => ({ ...row, actors: tables.actors.find(actor => actor.id === row.local_actor_id) })), req);
+    return respond(hits, req);
+  }
+  return { table, likes, handle, fail: (name: string) => { failing = name; } };
+}
+
+type Handler = (request: Request) => Promise<Response>;
+const handlers: Handler[] = [], original = { serve: Deno.serve, get: Deno.env.get, fetch: globalThis.fetch, dns: Deno.resolveDns, error: console.error, warn: console.warn };
+const environment = (name: string) => ({ SUPABASE_URL: BACKEND, SUPABASE_SERVICE_ROLE_KEY: 'test-service', FEDERATION_DOMAIN: 'nolto.social' }[name] ?? original.get.call(Deno.env, name));
+Deno.env.get = environment;
+Deno.serve = ((handler: Handler) => { handlers.push(handler); return {}; }) as typeof Deno.serve;
+try { await import('../functions/inbox/index.ts'); await import('../functions/federation/index.ts'); }
+finally { Deno.serve = original.serve; Deno.env.get = original.get; }
+const [inbox, worker] = handlers;
+
+type State = ReturnType<typeof store> & { send: (activity: Row, path?: string) => Promise<number>; delivered: { inbox: string; activity: Row }[]; fetched: string[] };
+function scenario(name: string, run: (state: State) => Promise<void>) {
+  Deno.test(name, async () => {
+    const state = { ...store(), delivered: [], fetched: [] } as unknown as State;
+    state.send = async (activity, path = '') => {
+      const url = `https://nolto.social/functions/v1/inbox${path}`, body = JSON.stringify(activity), headers = new Headers();
+      await signRequest(url, 'POST', headers, body, keys.privateKey, `${activity.actor}#main-key`);
+      const response = await inbox(new Request(url, { method: 'POST', headers, body }));
+      await response.body?.cancel();
+      return response.status;
+    };
+    const extra: Record<string, Row> = { [MOVED]: { alsoKnownAs: [ALICE] }, [TRAP]: { alsoKnownAs: `${ALICE}-somebody-else` } };
+    Deno.env.get = environment;
+    Deno.resolveDns = ((_host: string, type: string) => Promise.resolve(type === 'A' ? ['1.1.1.1'] : [])) as typeof Deno.resolveDns;
+    console.error = console.warn = () => {};
+    globalThis.fetch = async (input, init) => {
+      const req = new Request(input, init), url = req.url;
+      if (url.startsWith(BACKEND)) return state.handle(req);
+      if ([ALICE, MALLORY, BLOCKED, MOVED, TRAP].includes(url)) {
+        state.fetched.push(url);
+        return Response.json({ id: url, inbox: `${url}/inbox`, publicKey: { id: `${url}#main-key`, owner: url, publicKeyPem: keys.publicKey }, ...extra[url] });
+      }
+      if (url.endsWith('/inbox')) { state.delivered.push({ inbox: url, activity: await req.json() }); return new Response(null, { status: 202 }); }
+      throw new Error(`Unexpected outbound request ${url}`);
+    };
+    try { await run(state); }
+    finally { globalThis.fetch = original.fetch; Deno.resolveDns = original.dns; Deno.env.get = original.get; console.error = original.error; console.warn = original.warn; }
+  });
+}
+
+const follow = (n: number, target = 'ann') => ({ id: `https://peer.example/follows/${n}`, type: 'Follow', actor: ALICE, object: local(target) });
+const note = (n: number, content = 'hej') => ({ type: 'Note', id: `https://peer.example/notes/${n}`, attributedTo: ALICE, to: [PUBLIC], content });
+const create = (n: number) => ({ id: `https://peer.example/creates/${n}`, type: 'Create', actor: ALICE, to: [PUBLIC], object: note(n) });
+
+scenario('an incoming follow is stored, answered and may be repeated', async state => {
+  assert.equal(await state.send(follow(1), '/ann'), 202);
+  assert.equal(await state.send(follow(2)), 202);
+  assert.deepEqual(state.table('actor_followers').map(row => [row.local_actor_id, row.follower_actor_url, row.status]), [['ann-actor', ALICE, 'accepted']]);
+  assert.deepEqual(state.table('federation_queue_partitioned').map(row => row.activity.type), ['Accept', 'Accept']);
+});
+
+scenario("one server cannot use up another server's activity id", async state => {
+  await state.send(create(1), '/ann');
+  const id = 'https://peer.example/deletes/1';
+  assert.equal(await state.send({ id, type: 'Announce', actor: MALLORY, object: note(1).id }, '/ann'), 403);
+  assert.equal(await state.send({ id, type: 'Listen', actor: MALLORY, object: 'x' }, '/ann'), 202);
+  assert.equal(await state.send({ id, type: 'Delete', actor: ALICE, object: note(1).id }, '/ann'), 202);
+  assert.equal(state.table('ap_objects').find(row => row.remote_object_id === note(1).id)?.type, 'Tombstone');
+});
+
+scenario('nothing from a blocked server is stored, and an unreadable block list refuses the delivery', async state => {
+  const spam = { id: 'https://blocked.example/1', type: 'Listen', actor: BLOCKED, object: 'spam' };
+  assert.equal(await state.send(spam, '/ann'), 403);
+  state.fail('blocked_actors');
+  assert.equal(await state.send(create(1), '/ann'), 500);
+  assert.equal(state.table('activities').length + state.table('inbox_items').length + state.table('ap_objects').length, 0);
+});
+
+scenario('a report from another server reaches staff and never the reported member', async state => {
+  const objects = [local('ann'), ...Array.from({ length: 50 }, (_, n) => `https://nolto.social/x/${n}`)];
+  assert.equal(await state.send({ id: 'https://peer.example/flags/1', type: 'Flag', actor: ALICE, content: 'secret '.repeat(1000), object: objects }, '/ann'), 202);
+  const [alert] = state.table('federation_alerts');
+  assert.match(alert.message, /secret/);
+  assert.equal(alert.metadata.objects.length, 20);
+  assert.equal(alert.metadata.reason.length, 2000);
+  assert.equal(state.table('inbox_items').length, 0);
+  assert.deepEqual(state.table('activities').map(row => row.actor_id), [null]);
+});
+
+scenario('a block ends only the relationship with the account it names', async state => {
+  for (const id of ['ann-actor', 'ben-actor']) {
+    state.table('outgoing_follows').push({ local_actor_id: id, remote_actor_url: ALICE, status: 'accepted' });
+    state.table('actor_followers').push({ local_actor_id: id, follower_actor_url: ALICE, status: 'accepted' });
+  }
+  assert.equal(await state.send({ id: 'https://peer.example/blocks/1', type: 'Block', actor: ALICE, object: local('ann') }), 202);
+  for (const table of ['outgoing_follows', 'actor_followers']) assert.deepEqual(state.table(table).map(row => row.local_actor_id), ['ben-actor']);
+});
+
+scenario('a move needs an exact alias, then followers here follow the new account once', async state => {
+  state.table('outgoing_follows').push({ local_actor_id: 'ann-actor', remote_actor_url: ALICE, status: 'accepted' });
+  const move = (n: number, target: string) => ({ id: `https://peer.example/moves/${n}`, type: 'Move', actor: ALICE, object: ALICE, target });
+  await state.send(move(1, TRAP), '/ann');
+  assert.equal(state.table('outgoing_follows').length, 1);
+  for (const n of [2, 3]) assert.equal(await state.send(move(n, MOVED), '/ann'), 202);
+  assert.equal(state.table('outgoing_follows').filter(row => row.remote_actor_url === MOVED).length, 1);
+  assert.equal(state.table('federation_queue_partitioned').length, 1);
+  assert.equal(state.table('notifications').length, 1);
+});
+
+scenario('likes are recorded without a feed row, and a boost keeps its target a plain address', async state => {
+  await state.send(create(1), '/ann');
+  const target = state.table('ap_objects')[0];
+  assert.equal(await state.send({ id: 'https://evil.example/likes/1', type: 'Like', actor: MALLORY, object: note(1).id }, '/ann'), 202);
+  assert.deepEqual(state.likes.map(like => like.p_target_id), [target.id]);
+  assert.equal(await state.send({ id: 'https://evil.example/boosts/1', type: 'Announce', actor: MALLORY, object: { id: note(1).id } }, '/ann'), 202);
+  // The boost counter casts object.id to a local id, so an object here would break it for everyone.
+  assert.equal(state.table('ap_objects').find(row => row.type === 'Announce')?.content.object, note(1).id);
+  assert.equal(state.table('ap_objects').some(row => row.type === 'Like'), false);
+});
+
+scenario('posts must be public and belong to the sender', async state => {
+  assert.equal(await state.send({ ...create(1), to: [], object: { ...note(1), to: [] } }, '/ann'), 422);
+  assert.equal(await state.send({ ...create(1), id: 'https://evil.example/1', actor: MALLORY }, '/ann'), 403);
+  assert.equal(await state.send(follow(1), '/nobody'), 404);
+  assert.equal(state.table('ap_objects').length, 0);
+});
+
+scenario('queued posts are delivered, and a follower address is looked up once a day', async state => {
+  state.table('actor_followers').push({ local_actor_id: 'ann-actor', follower_actor_url: ALICE, status: 'accepted' });
+  const run = (authorization = 'Bearer test-service') => worker(new Request(`${BACKEND}/functions/v1/federation`, { method: 'POST', headers: { authorization }, body: '{"limit":5}' }));
+  for (const n of [1, 2]) {
+    const activity = { type: 'Announce', id: `https://nolto.social/functions/v1/activities/${n}`, actor: local('ann'), object: note(n).id, to: [PUBLIC] };
+    state.table('federation_queue_partitioned').push({ id: `item-${n}`, actor_id: 'ann-actor', activity, status: 'pending', partition_key: 3, attempts: 0, created_at: `2026-12-0${n}` });
+    assert.equal((await run()).status, 200);
+  }
+  assert.deepEqual(state.table('federation_queue_partitioned').map(row => row.status), ['processed', 'processed']);
+  assert.deepEqual(state.delivered.map(item => item.inbox), [`${ALICE}/inbox`, `${ALICE}/inbox`]);
+  assert.deepEqual(state.fetched, [ALICE]);
+  assert.equal((await run('Bearer someone-else')).status, 401);
+});

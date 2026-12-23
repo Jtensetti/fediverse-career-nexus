@@ -1,16 +1,10 @@
 import { outboundBudget } from "../_shared/outbound-budget.ts";
 import { userHandler, requestBody } from "../_shared/user-auth.ts";
-import { serviceClient, federationHeaders, jsonResponse } from "../_shared/local-actor.ts";
+import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { buildActorUrl, buildActivityId } from "../_shared/federation-urls.ts";
 import { fetchActorDocument } from "../_shared/remote-fetch.ts";
-Deno.serve(userHandler(async req => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: { ...federationHeaders, "Access-Control-Allow-Methods": "POST, OPTIONS" } });
-  if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
-  if (!token) return jsonResponse({ error: "Sign in first" }, 401);
+Deno.serve(userHandler(async (req, { user }) => {
   const db = serviceClient();
-  const { data: { user }, error: authError } = await db.auth.getUser(token);
-  if (authError || !user) return jsonResponse({ error: "Invalid session" }, 401);
   await outboundBudget(db, "send-move", user.id, 5);
   const body = await requestBody(req, 4096);
   try {

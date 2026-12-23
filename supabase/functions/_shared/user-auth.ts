@@ -40,7 +40,11 @@ export function postHandler(handler: (req: Request) => Promise<Response>) {
     if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
     try { return await handler(req); }
     catch (error) {
-      if (error instanceof HttpError) return jsonResponse({ error: error.message }, error.status);
+      if (error instanceof HttpError) {
+        const response = jsonResponse({ error: error.message }, error.status);
+        if (error.status === 429) response.headers.set("Retry-After", "60");
+        return response;
+      }
       console.error("Request failed", error instanceof Error ? error.name : "Unknown error");
       return jsonResponse({ error: "The request could not be completed" }, 500);
     }
@@ -69,6 +73,7 @@ export async function requireAdmin(req: Request, allowWorker = false) {
   const { data, error } = await client.rpc("is_admin", { _user_id: user.id });
   if (error) throw error;
   if (data !== true) throw new HttpError(403, "Administrator access required");
+  return user;
 }
 
 export const adminHandler = (handler: (req: Request) => Promise<Response>) => postHandler(async req => {
@@ -80,7 +85,6 @@ export const workerHandler = (handler: (req: Request) => Promise<Response>) => p
   return handler(req);
 });
 
-export const userHandler = (handler: (req: Request) => Promise<Response>) => postHandler(async req => {
-  await requireUser(req);
-  return handler(req);
-});
+type SignedIn = Awaited<ReturnType<typeof requireUser>>;
+export const userHandler = (handler: (req: Request, session: SignedIn) => Promise<Response>) => postHandler(async req =>
+  handler(req, await requireUser(req)));

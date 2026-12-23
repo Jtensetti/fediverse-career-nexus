@@ -162,20 +162,26 @@ const create: Handler = async (activity, recipientId) => {
   }
 };
 
-/** Likes and boosts are stored under the id that the sender chose, so it must be the sender's own. */
-const interaction: Handler = async (activity, recipientId) => {
+/** Stored under the id that the sender chose, so it must be the sender's own. */
+const like: Handler = async (activity, recipientId) => {
   const objectUrl = idOf(activity.object);
-  if (!objectUrl) throw new HttpError(400, `${activity.type} activity missing object reference`);
+  if (!objectUrl) throw new HttpError(400, 'Like activity missing object reference');
   requireSameOrigin(activity.id, activity);
   await audit(activity, recipientId, { object_type: 'Note' });
-  const actorId = await remoteActorId(db, activity.actor);
-  check(await db.from('ap_objects').upsert({ remote_object_id: activity.id, type: activity.type, attributed_to: actorId, content: activity },
-    { onConflict: 'remote_object_id', ignoreDuplicates: true }));
-  if (activity.type !== 'Like') return;
   const target = await resolveKnownObject(db, objectUrl);
-  if (target && !target.deleted_at && target.moderation_status === 'published') {
-    check(await db.rpc('record_remote_like', { p_activity_id: activity.id, p_actor_id: actorId, p_target_id: target.id }));
-  }
+  if (!target || target.deleted_at || target.moderation_status !== 'published') return;
+  check(await db.rpc('record_remote_like', { p_activity_id: activity.id, p_actor_id: await remoteActorId(db, activity.actor), p_target_id: target.id }));
+};
+
+const announce: Handler = async (activity, recipientId) => {
+  const objectUrl = idOf(activity.object);
+  if (!objectUrl) throw new HttpError(400, 'Announce activity missing object reference');
+  requireSameOrigin(activity.id, activity);
+  await audit(activity, recipientId, { object_type: 'Note' });
+  // Boost counts read object.id as a local row id, so a remote address must stay a plain string.
+  check(await db.from('ap_objects').upsert({ remote_object_id: activity.id, type: 'Announce',
+    attributed_to: await remoteActorId(db, activity.actor), content: { ...activity, object: objectUrl } },
+  { onConflict: 'remote_object_id', ignoreDuplicates: true }));
 };
 
 const remove: Handler = async (activity, recipientId) => {
@@ -252,7 +258,7 @@ const block: Handler = async (activity, recipientId) => {
 
 const HANDLERS: Record<string, Handler> = {
   Follow: follow, Accept: settleFollow('accepted'), Reject: settleFollow('rejected'), Undo: undo, Create: create,
-  Like: interaction, Announce: interaction, Delete: remove, Update: update, Move: move, Flag: flag, Block: block,
+  Like: like, Announce: announce, Delete: remove, Update: update, Move: move, Flag: flag, Block: block,
 };
 
 async function verifiedActivity(req: Request): Promise<Activity> {

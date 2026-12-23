@@ -1,8 +1,9 @@
 import { outboundBudget } from "../_shared/outbound-budget.ts";
 import { userHandler, requestBody } from "../_shared/user-auth.ts";
-import { serviceClient, jsonResponse, federationHeaders } from "../_shared/local-actor.ts";
+import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { buildActorUrl, buildActivityId } from "../_shared/federation-urls.ts";
 import { fetchActorDocument, remoteFetch, readJson, remoteUrl } from "../_shared/remote-fetch.ts";
+import { cacheRemoteActor } from "../_shared/remote-actors.ts";
 import { signedFetch } from "../_shared/http-signature.ts";
 
 async function resolveAccount(acct: string): Promise<string> {
@@ -18,14 +19,8 @@ async function resolveAccount(acct: string): Promise<string> {
   return remoteUrl(link.href).href;
 }
 
-Deno.serve(userHandler(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: { ...federationHeaders, "Access-Control-Allow-Methods": "POST, OPTIONS" } });
-  if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
-  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
-  if (!token) return jsonResponse({ error: "Sign in first" }, 401);
+Deno.serve(userHandler(async (req, { user }) => {
   const db = serviceClient();
-  const { data: { user }, error: authError } = await db.auth.getUser(token);
-  if (authError || !user) return jsonResponse({ error: "Invalid session" }, 401);
   await outboundBudget(db, "send-follow", user.id, 30);
   const body = await requestBody(req, 4096);
   try {
@@ -71,7 +66,8 @@ Deno.serve(userHandler(async (req) => {
       const { error } = await db.from("outgoing_follows").delete().eq("id", existing.id);
       if (error) throw error;
     }
-    await db.from("remote_actors_cache").upsert({ actor_url: remoteActorUrl, actor_data: remoteActor, fetched_at: new Date().toISOString() });
+    // The follow has already been delivered; a failed cache write must not report it as failed.
+    await cacheRemoteActor(db, remoteActorUrl, remoteActor).catch(() => console.warn("Could not cache the followed account"));
     return jsonResponse({ success: true, action, activityId: activity.id, delivered: true }, 202);
   } catch (error) {
     console.error("Follow request failed", error);
