@@ -36,6 +36,13 @@
       "when": 1798055604231,
       "tag": "0004_terms_notice_dispatch",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798057343587,
+      "tag": "0005_dsa_notice_and_action_workflow",
+      "breakpoints": true
     }
   ]
 }

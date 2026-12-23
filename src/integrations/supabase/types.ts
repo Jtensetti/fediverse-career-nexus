@@ -1124,6 +1124,518 @@ export type Database = {
         }
         Relationships: []
       }
+      dsa_access_tokens: {
+        Row: {
+          case_id: string
+          created_at: string
+          expires_at: string
+          outbox_id: string
+          party: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          created_at?: string
+          expires_at: string
+          outbox_id: string
+          party: string
+          token_hash: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          expires_at?: string
+          outbox_id?: string
+          party?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_access_tokens_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_access_tokens_outbox_id_fkey"
+            columns: ["outbox_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_outbox"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dsa_appeals: {
+        Row: {
+          case_id: string
+          created_at: string
+          decision_id: string
+          id: string
+          party: string
+          resolved_by_decision: string | null
+          statement: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          created_at?: string
+          decision_id: string
+          id?: string
+          party: string
+          resolved_by_decision?: string | null
+          statement: string
+          status?: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          decision_id?: string
+          id?: string
+          party?: string
+          resolved_by_decision?: string | null
+          statement?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_appeals_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_appeals_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_appeals_resolved_by_decision_fkey"
+            columns: ["resolved_by_decision"]
+            isOneToOne: false
+            referencedRelation: "dsa_decisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dsa_cases: {
+        Row: {
+          affected_remote: string | null
+          affected_user_id: string | null
+          assigned_to: string | null
+          automated_detection: boolean
+          category: string
+          content_id: string | null
+          content_report_id: string | null
+          content_type: string | null
+          content_url: string | null
+          country: string | null
+          created_at: string
+          decided_at: string | null
+          due_at: string | null
+          erased_at: string | null
+          explanation: string | null
+          good_faith: boolean
+          id: string
+          identity_withheld: boolean
+          kind: string
+          language: string
+          priority: string
+          public_ref: string
+          reporter_email: string | null
+          reporter_name: string | null
+          reporter_user_id: string | null
+          source: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          affected_remote?: string | null
+          affected_user_id?: string | null
+          assigned_to?: string | null
+          automated_detection?: boolean
+          category?: string
+          content_id?: string | null
+          content_report_id?: string | null
+          content_type?: string | null
+          content_url?: string | null
+          country?: string | null
+          created_at?: string
+          decided_at?: string | null
+          due_at?: string | null
+          erased_at?: string | null
+          explanation?: string | null
+          good_faith?: boolean
+          id?: string
+          identity_withheld?: boolean
+          kind?: string
+          language?: string
+          priority?: string
+          public_ref: string
+          reporter_email?: string | null
+          reporter_name?: string | null
+          reporter_user_id?: string | null
+          source: string
+          status?: string
+        }
+        Update: {
+          affected_remote?: string | null
+          affected_user_id?: string | null
+          assigned_to?: string | null
+          automated_detection?: boolean
+          category?: string
+          content_id?: string | null
+          content_report_id?: string | null
+          content_type?: string | null
+          content_url?: string | null
+          country?: string | null
+          created_at?: string
+          decided_at?: string | null
+          due_at?: string | null
+          erased_at?: string | null
+          explanation?: string | null
+          good_faith?: boolean
+          id?: string
+          identity_withheld?: boolean
+          kind?: string
+          language?: string
+          priority?: string
+          public_ref?: string
+          reporter_email?: string | null
+          reporter_name?: string | null
+          reporter_user_id?: string | null
+          source?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      dsa_decisions: {
+        Row: {
+          affected_notified: boolean
+          automated_decision: boolean
+          automated_detection: boolean
+          basis: string
+          basis_reference: string | null
+          case_id: string
+          created_at: string
+          decided_by: string
+          duration: string | null
+          explanation: string
+          facts: string
+          id: string
+          implementation: string
+          implementation_note: string | null
+          implemented_at: string | null
+          implemented_by: string | null
+          level: number
+          measure: string
+          moderation_action_id: string | null
+          reporter_note: string | null
+          review_result: string | null
+          scope: string | null
+          source_kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          affected_notified?: boolean
+          automated_decision?: boolean
+          automated_detection?: boolean
+          basis: string
+          basis_reference?: string | null
+          case_id: string
+          created_at?: string
+          decided_by: string
+          duration?: string | null
+          explanation: string
+          facts: string
+          id?: string
+          implementation: string
+          implementation_note?: string | null
+          implemented_at?: string | null
+          implemented_by?: string | null
+          level: number
+          measure: string
+          moderation_action_id?: string | null
+          reporter_note?: string | null
+          review_result?: string | null
+          scope?: string | null
+          source_kind: string
+        }
+        Update: {
+          affected_notified?: boolean
+          automated_decision?: boolean
+          automated_detection?: boolean
+          basis?: string
+          basis_reference?: string | null
+          case_id?: string
+          created_at?: string
+          decided_by?: string
+          duration?: string | null
+          explanation?: string
+          facts?: string
+          id?: string
+          implementation?: string
+          implementation_note?: string | null
+          implemented_at?: string | null
+          implemented_by?: string | null
+          level?: number
+          measure?: string
+          moderation_action_id?: string | null
+          reporter_note?: string | null
+          review_result?: string | null
+          scope?: string | null
+          source_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_decisions_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dsa_events: {
+        Row: {
+          actor_id: string | null
+          case_id: string | null
+          created_at: string
+          detail: NonNullable<Json>
+          id: number
+          kind: string
+          order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          case_id?: string | null
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: never
+          kind: string
+          order_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          case_id?: string | null
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: never
+          kind?: string
+          order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_events_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dsa_orders: {
+        Row: {
+          article: string
+          authority_contact: string | null
+          authority_country: string | null
+          authority_name: string
+          content_url: string | null
+          created_at: string
+          created_by: string
+          deadline_at: string | null
+          disclosure_delay_reason: string | null
+          disclosure_delay_until: string | null
+          effect_given: string | null
+          id: string
+          legal_basis: string
+          order_reference: string | null
+          public_ref: string
+          receipt_confirmed_at: string | null
+          received_at: string
+          received_via: string | null
+          responded_at: string | null
+          responded_by: string | null
+          response_summary: string | null
+          scope: string
+          status: string
+          target_user_id: string | null
+          territory: string | null
+          user_informed_at: string | null
+          user_informed_by: string | null
+          verification_note: string | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          article: string
+          authority_contact?: string | null
+          authority_country?: string | null
+          authority_name: string
+          content_url?: string | null
+          created_at?: string
+          created_by: string
+          deadline_at?: string | null
+          disclosure_delay_reason?: string | null
+          disclosure_delay_until?: string | null
+          effect_given?: string | null
+          id?: string
+          legal_basis: string
+          order_reference?: string | null
+          public_ref: string
+          receipt_confirmed_at?: string | null
+          received_at: string
+          received_via?: string | null
+          responded_at?: string | null
+          responded_by?: string | null
+          response_summary?: string | null
+          scope: string
+          status?: string
+          target_user_id?: string | null
+          territory?: string | null
+          user_informed_at?: string | null
+          user_informed_by?: string | null
+          verification_note?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          article?: string
+          authority_contact?: string | null
+          authority_country?: string | null
+          authority_name?: string
+          content_url?: string | null
+          created_at?: string
+          created_by?: string
+          deadline_at?: string | null
+          disclosure_delay_reason?: string | null
+          disclosure_delay_until?: string | null
+          effect_given?: string | null
+          id?: string
+          legal_basis?: string
+          order_reference?: string | null
+          public_ref?: string
+          receipt_confirmed_at?: string | null
+          received_at?: string
+          received_via?: string | null
+          responded_at?: string | null
+          responded_by?: string | null
+          response_summary?: string | null
+          scope?: string
+          status?: string
+          target_user_id?: string | null
+          territory?: string | null
+          user_informed_at?: string | null
+          user_informed_by?: string | null
+          verification_note?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: []
+      }
+      dsa_outbox: {
+        Row: {
+          attempts: number
+          case_id: string
+          claimed_at: string | null
+          created_at: string
+          decision_id: string | null
+          dedupe_key: string
+          id: string
+          last_error: string | null
+          next_attempt_at: string
+          party: string
+          recipient_email: string | null
+          recipient_user_id: string | null
+          sent_at: string | null
+          state: string
+          template: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          case_id: string
+          claimed_at?: string | null
+          created_at?: string
+          decision_id?: string | null
+          dedupe_key: string
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          party: string
+          recipient_email?: string | null
+          recipient_user_id?: string | null
+          sent_at?: string | null
+          state?: string
+          template: string
+        }
+        Update: {
+          attempts?: number
+          case_id?: string
+          claimed_at?: string | null
+          created_at?: string
+          decision_id?: string | null
+          dedupe_key?: string
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          party?: string
+          recipient_email?: string | null
+          recipient_user_id?: string | null
+          sent_at?: string | null
+          state?: string
+          template?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsa_outbox_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsa_outbox_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "dsa_decisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dsa_rate_limits: {
+        Row: {
+          key_hash: string
+          requests: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          key_hash: string
+          requests?: number
+          window_start: string
+        }
+        Update: {
+          key_hash?: string
+          requests?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
       education: {
         Row: {
           created_at: string
@@ -5130,6 +5642,96 @@ export type Database = {
         Returns: undefined
       }
       discard_post_image_upload: { Args: { p_id: string }; Returns: undefined }
+      dsa_cell: { Args: { p_count: number; p_public: boolean }; Returns: Json }
+      dsa_claim_outbox: { Args: { p_limit?: number }; Returns: Json }
+      dsa_content_owner: {
+        Args: { p_id: string; p_type: string }
+        Returns: string
+      }
+      dsa_file_appeal: {
+        Args: { p_case: string; p_party: string; p_statement: string }
+        Returns: Json
+      }
+      dsa_finish_outbox: {
+        Args: { p_error?: string; p_id: string; p_state: string }
+        Returns: undefined
+      }
+      dsa_issue_token: {
+        Args: { p_hash: string; p_outbox: string }
+        Returns: undefined
+      }
+      dsa_log: {
+        Args: {
+          p_case: string
+          p_detail?: Json
+          p_kind: string
+          p_order: string
+        }
+        Returns: undefined
+      }
+      dsa_my_appeal: {
+        Args: { p_case: string; p_party: string; p_statement: string }
+        Returns: Json
+      }
+      dsa_my_cases: { Args: Record<PropertyKey, never>; Returns: Json }
+      dsa_new_ref: { Args: { p_prefix: string }; Returns: string }
+      dsa_notify_member: {
+        Args: { p_case: string; p_text: string; p_user: string }
+        Returns: undefined
+      }
+      dsa_order_action: {
+        Args: { p?: Json; p_action: string; p_order: string }
+        Returns: undefined
+      }
+      dsa_order_create: { Args: { p: Json }; Returns: string }
+      dsa_orders: { Args: Record<PropertyKey, never>; Returns: Json }
+      dsa_outbox_pending: { Args: Record<PropertyKey, never>; Returns: Json }
+      dsa_party_view: {
+        Args: { p_case: string; p_party: string }
+        Returns: Json
+      }
+      dsa_public_transparency: { Args: { p_year: number }; Returns: Json }
+      dsa_queue_mail: {
+        Args: {
+          p_case: string
+          p_decision: string
+          p_email: string
+          p_key: string
+          p_party: string
+          p_template: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      dsa_require_staff: { Args: { p_admin?: boolean }; Returns: string }
+      dsa_retention: { Args: Record<PropertyKey, never>; Returns: number }
+      dsa_reviewer_available: { Args: { p_case: string }; Returns: boolean }
+      dsa_staff_case: { Args: { p_case: string }; Returns: Json }
+      dsa_staff_decide: { Args: { p: Json; p_case: string }; Returns: Json }
+      dsa_staff_implement: {
+        Args: { p: Json; p_decision: string }
+        Returns: undefined
+      }
+      dsa_staff_open: { Args: { p: Json }; Returns: string }
+      dsa_staff_queue: { Args: { p_all?: boolean }; Returns: Json }
+      dsa_staff_triage: {
+        Args: { p: Json; p_case: string }
+        Returns: undefined
+      }
+      dsa_stats: {
+        Args: { p_from: string; p_public: boolean; p_to: string }
+        Returns: Json
+      }
+      dsa_submit_notice: { Args: { p: Json; p_rate: Json }; Returns: Json }
+      dsa_token_appeal: {
+        Args: { p_hash: string; p_statement: string }
+        Returns: Json
+      }
+      dsa_token_case: { Args: { p_hash: string }; Returns: Json }
+      dsa_transparency: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       ensure_actor_has_keys: { Args: { actor_uuid: string }; Returns: boolean }
       ensure_actor_keys: {
         Args: {

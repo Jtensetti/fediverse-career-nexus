@@ -58,6 +58,7 @@ try {
   // Optional rehearsal of a not-yet-applied managed change.
   if (process.argv[3]) await db.exec(await readFile(resolve(process.argv[3]), 'utf8'));
   await db.exec(await readFile(new URL('./privacy-read-assertions.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('./dsa-assertions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./mobile-push-assertions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('./public-view-assertions.sql', import.meta.url), 'utf8'));
   await db.exec("SET nolto.fresh_install_guard='isolated-ci'");

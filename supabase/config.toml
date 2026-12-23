@@ -202,3 +202,12 @@ verify_jwt = false
 
 [functions.ip-guard]
 verify_jwt = false
+
+[functions.dsa-notice]
+verify_jwt = false
+
+[functions.dsa-case]
+verify_jwt = false
+
+[functions.dsa-worker]
+verify_jwt = false
