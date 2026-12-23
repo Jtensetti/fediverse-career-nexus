@@ -1,120 +1,40 @@
-import { userHandler } from "../_shared/user-auth.ts";
-/**
- * Import a Mastodon-format follows CSV ("Account address,Show boosts,...")
- * and queue Follow activities for each entry. Used by the "Migrate TO
- * Nolto" flow so users moving from another instance can rebuild
- * their following list automatically.
- */
-import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { HttpError, requestBody, userHandler } from "../_shared/user-auth.ts";
+import { jsonResponse, serviceClient } from "../_shared/local-actor.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL") ?? "",
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-);
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+/** Reads the first column of a Mastodon follows export ("Account address,Show boosts,..."). */
+function accounts(csv: string): string[] {
+  const lines = csv.split(/\r?\n/).filter(line => line.trim());
+  if (/account/i.test(lines[0] ?? "")) lines.shift();
+  const found = new Map<string, string>();
+  for (const line of lines) {
+    const account = line.split(",")[0].trim().replace(/^"|"$/g, "").replace(/^@/, "");
+    if (account.includes("@")) found.set(account.toLowerCase(), account);
+  }
+  return [...found.values()];
 }
 
-interface Row {
-  acct: string;
-}
+Deno.serve(userHandler(async (req, { user }) => {
+  const { csv } = await requestBody(req, 65536);
+  if (typeof csv !== "string" || !csv.trim()) throw new HttpError(400, "Empty CSV");
+  const rows = accounts(csv);
+  if (!rows.length) throw new HttpError(400, "No valid rows found");
+  if (rows.length > 20) throw new HttpError(413, "Import at most 20 accounts per batch");
 
-function parseCsv(text: string): Row[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length === 0) return [];
-  // Skip header if it looks like one
-  const start = /account/i.test(lines[0]) ? 1 : 0;
-  const rows: Row[] = [];
-  for (let i = start; i < lines.length; i++) {
-    const first = lines[i].split(",")[0].trim().replace(/^"|"$/g, "");
-    if (!first) continue;
-    // Tolerate optional leading "@"
-    const acct = first.replace(/^@/, "");
-    if (acct.includes("@")) rows.push({ acct });
-  }
-  return rows;
-}
+  const db = serviceClient();
+  const { data: actor, error: actorError } = await db.from("actors").select("id").eq("user_id", user.id).eq("is_remote", false).maybeSingle();
+  if (actorError) throw actorError;
+  if (!actor) throw new HttpError(404, "Local actor not found");
 
-Deno.serve(userHandler(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-  if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
-  }
-
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader) return json({ error: "Authorization required" }, 401);
-
-  const token = authHeader.replace("Bearer ", "");
-  const { data: { user }, error: authError } = await supabase.auth.getUser(token);
-  if (authError || !user) return json({ error: "Invalid token" }, 401);
-
-  let csv = "";
-  try {
-    const body = await req.json();
-    csv = String(body.csv ?? "");
-  } catch {
-    return json({ error: "Invalid JSON body" }, 400);
-  }
-  if (!csv.trim()) return json({ error: "Empty CSV" }, 400);
-
-  const rows = [...new Map(parseCsv(csv).map(row => [row.acct.toLowerCase(), row])).values()];
-  if (rows.length === 0) return json({ error: "No valid rows found" }, 400);
-  if (rows.length > 20) {
-    return json({ error: "Import at most 20 accounts per batch" }, 413);
-  }
-
-  // Find the user's local actor
-  const { data: actor } = await supabase
-    .from("actors")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("is_remote", false)
-    .single();
-
-  if (!actor) return json({ error: "Local actor not found" }, 404);
-
-  let queued = 0;
-  let skipped = 0;
   const errors: string[] = [];
-
-  for (const row of rows) {
-    try {
-      // For each acct, kick off a webfinger lookup + follow via send-follow.
-      // We reuse send-follow to keep one signing path.
-      const { error } = await supabase.functions.invoke("send-follow", {
-        body: { acct: row.acct, localActorId: actor.id },
-        headers: { Authorization: authHeader },
-      });
-      if (error) {
-        skipped++;
-        if (errors.length < 10) errors.push(`${row.acct}: ${error.message}`);
-      } else {
-        queued++;
-      }
-    } catch (e) {
-      skipped++;
-      if (errors.length < 10) errors.push(`${row.acct}: ${(e as Error).message}`);
-    }
+  let skipped = 0;
+  for (const acct of rows) {
+    // send-follow does the lookup, limits and signing, so there is one path for new follows.
+    const { error } = await db.functions.invoke("send-follow", {
+      body: { acct, localActorId: actor.id }, headers: { Authorization: req.headers.get("Authorization")! },
+    });
+    if (!error) continue;
+    skipped++;
+    if (errors.length < 10) errors.push(`${acct}: ${error.message}`);
   }
-
-  return json({
-    success: true,
-    total: rows.length,
-    queued,
-    skipped,
-    errors: errors.length > 0 ? errors : undefined,
-  });
+  return jsonResponse({ success: true, total: rows.length, queued: rows.length - skipped, skipped, errors: errors.length ? errors : undefined });
 }));
