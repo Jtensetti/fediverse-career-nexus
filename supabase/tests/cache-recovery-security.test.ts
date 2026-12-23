@@ -42,15 +42,17 @@ type Options = {
   caller?: string | null;
   request?: Record<string, unknown>;
   timeout?: boolean;
+  limited?: boolean;
 };
 async function mocked(options: Options, run: (state: {
   cached: Record<string, unknown>[]; requests: Record<string, unknown>[]; emails: Record<string, unknown>[];
-  lookups: string[]; remoteRequests: Request[];
+  lookups: string[]; remoteRequests: Request[]; conflicts: (string | null)[];
 }) => Promise<void>) {
   const original = { fetch: globalThis.fetch, resolveDns: Deno.resolveDns, get: Deno.env.get,
     timeout: AbortSignal.timeout, error: console.error, log: console.log };
   const state = { cached: [] as Record<string, unknown>[], requests: [] as Record<string, unknown>[],
-    emails: [] as Record<string, unknown>[], lookups: [] as string[], remoteRequests: [] as Request[] };
+    emails: [] as Record<string, unknown>[], lookups: [] as string[], remoteRequests: [] as Request[],
+    conflicts: [] as (string | null)[] };
   Deno.env.get = (name: string) => ({ SUPABASE_URL: BACKEND, SUPABASE_ANON_KEY: "test-anon",
     SUPABASE_SERVICE_ROLE_KEY: "test-service", RESEND_API_KEY: "test-email", SITE_URL: "https://site.example",
   }[name] ?? original.get(name));
@@ -64,6 +66,7 @@ async function mocked(options: Options, run: (state: {
     if (url.origin === BACKEND) {
       if (url.pathname === "/auth/v1/user") return json({ id: options.caller === undefined ? ADMIN : options.caller, email: "admin@example.invalid" });
       if (url.pathname === "/rest/v1/rpc/current_session_is_active" || url.pathname === "/rest/v1/rpc/current_session_is_verified") return json(true);
+      if (url.pathname === "/rest/v1/rpc/mastodon_rate_limit") return json(!options.limited);
       if (url.pathname === "/rest/v1/rpc/is_admin") return json(options.caller === undefined || options.caller === ADMIN);
       if (url.pathname === "/rest/v1/rpc/get_user_id_by_email") {
         const email = (await body())._email;
@@ -72,7 +75,11 @@ async function mocked(options: Options, run: (state: {
       }
       if (url.pathname === "/rest/v1/remote_actors_cache") {
         if (req.method === "GET") return json([{ actor_url: ACTOR, hit_count: 1 }]);
-        if (req.method === "POST") { state.cached.push(await body()); return json(null); }
+        if (req.method === "POST") {
+          state.conflicts.push(url.searchParams.get("on_conflict"));
+          state.cached.push(await body());
+          return json(null);
+        }
       }
       if (url.pathname === "/rest/v1/mfa_recovery_requests") {
         if (req.method === "HEAD") return new Response(null, { headers: { "content-range": "*/0" } });
@@ -194,6 +201,21 @@ Deno.test("anonymous recovery accepts support details without inventing verified
     const html = String(state.emails[0].html);
     assert.match(html, /unverified/i);
     assert.doesNotMatch(html, /✓|password.validated|Attempted login email \(silent\)|Matchar:/i);
+  });
+});
+
+Deno.test("a flood of recovery requests with new addresses cannot email the administrators", async () => {
+  await mocked({ limited: true }, async state => {
+    const response = await recoveryHandler(post("request-mfa-recovery", { email: FORM_EMAIL }));
+    assert.equal(response.status, 429);
+    assert.equal(state.requests.length + state.emails.length, 0);
+  });
+});
+
+Deno.test("cache prewarm replaces the existing row instead of colliding with it", async () => {
+  await mocked({ remote: () => json(actorDocument) }, async state => {
+    await prewarm();
+    assert.equal(state.conflicts[0], "actor_url");
   });
 });
 

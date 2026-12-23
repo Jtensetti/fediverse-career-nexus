@@ -1,3 +1,4 @@
+import { requestAddress } from "../_shared/outbound-budget.ts";
 import { HttpError, requestBody } from "../_shared/user-auth.ts";
 import { confirmationLink } from "../_shared/federation-urls.ts";
 import { USERNAME_PATTERN, RESERVED_USERNAMES, escapeHtml } from "../_shared/actor-document.ts";
@@ -34,7 +35,7 @@ export const createSignupHandler = (deps: SignupDeps = {}) => async (req: Reques
     const resend = body?.action === "resend";
     const parsed = (resend ? z.object({ email: emailSchema }) : signupSchema).safeParse(body);
     if (!parsed.success) return jsonResponse({ error: "Validation error" }, 422);
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
+    const ip = requestAddress(req);
     const { count, error: rateError } = await db.from("auth_request_logs").select("*", { count: "exact", head: true })
       .eq("ip", ip).eq("endpoint", "signup").gte("timestamp", new Date(Date.now() - 60000).toISOString());
     if (rateError) throw rateError;

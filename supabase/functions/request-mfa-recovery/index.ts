@@ -1,152 +1,65 @@
-import { sendEmail } from "../_shared/email.ts";
 // Caller: src/components/auth/MFARecoveryDialog.tsx
-// Stores an MFA recovery request and notifies all admins via email.
-import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+// Stores an MFA recovery request and tells the administrators by email.
+import { sendEmail } from "../_shared/email.ts";
+import { escapeHtml } from "../_shared/actor-document.ts";
+import { HttpError, postHandler, requestBody } from "../_shared/user-auth.ts";
+import { jsonResponse, serviceClient } from "../_shared/local-actor.ts";
+import { outboundBudget, requestAddress } from "../_shared/outbound-budget.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const isEmail = (value: string) => value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
-interface RecoveryPayload {
-  email?: string;
-  username?: string;
-  message?: string;
-  attempted_login_email?: string;
-}
+Deno.serve(postHandler(async req => {
+  const body = await requestBody(req, 16384);
+  const email = text(body.email).toLowerCase();
+  if (!isEmail(email)) throw new HttpError(400, "Invalid email address");
+  const username = text(body.username).slice(0, 120) || null, message = text(body.message).slice(0, 2000) || null;
+  // Legacy client context only: this field is not proof of a login or password.
+  const loginEmail = text(body.attempted_login_email).toLowerCase();
+  const attemptedLoginEmail = isEmail(loginEmail) ? loginEmail : null;
 
-const isEmail = (v: string) =>
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 320;
+  const admin = serviceClient();
+  // Every request emails all administrators, so new addresses must not be a way around the per-email limit.
+  await outboundBudget(admin, "request-mfa-recovery", requestAddress(req), 5, 30);
+  const { count, error: countError } = await admin.from("mfa_recovery_requests").select("id", { count: "exact", head: true })
+    .eq("email", email).gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+  if (countError) throw countError;
+  if ((count ?? 0) >= 3) throw new HttpError(429, "Too many requests. Please wait before trying again.");
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+  // The caller is often locked out, so a valid session is used when present but never required.
+  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+  const userId = token ? (await admin.auth.getUser(token)).data.user?.id ?? null : null;
+  const { data: inserted, error: insertError } = await admin.from("mfa_recovery_requests")
+    .insert({ user_id: userId, email, username, message, attempted_login_email: attemptedLoginEmail })
+    .select("id, created_at").single();
+  if (insertError) throw insertError;
 
   try {
-    const body = (await req.json().catch(() => ({}))) as RecoveryPayload;
-    const email = (body.email ?? "").trim().toLowerCase();
-    const username = (body.username ?? "").trim().slice(0, 120) || null;
-    const message = (body.message ?? "").trim().slice(0, 2000) || null;
-    // Legacy client context only: this field is not proof of a login or password.
-    const attemptedLoginEmailRaw = (body.attempted_login_email ?? "").trim().toLowerCase();
-    const attemptedLoginEmail =
-      attemptedLoginEmailRaw && isEmail(attemptedLoginEmailRaw)
-        ? attemptedLoginEmailRaw
-        : null;
-
-    if (!email || !isEmail(email)) {
-      return new Response(
-        JSON.stringify({ error: "Invalid email address" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+    const { data: roles } = await admin.from("user_roles").select("user_id").eq("role", "admin");
+    const users = await Promise.all((roles ?? []).map(role => admin.auth.admin.getUserById(role.user_id)));
+    const to = users.flatMap(({ data }) => data.user?.email ?? []);
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (to.length && resendKey) {
+      const html = `
+        <h2>New MFA recovery request</h2>
+        <p><strong>Form email:</strong> ${escapeHtml(email)}</p>
+        ${attemptedLoginEmail ? `<p><strong>User-supplied email context (unverified):</strong> ${escapeHtml(attemptedLoginEmail)}</p>` : ""}
+        <p>Form details are unverified and do not prove a successful login or ownership of an account.</p>
+        ${username ? `<p><strong>Username:</strong> ${escapeHtml(username)}</p>` : ""}
+        ${message ? `<p><strong>Message:</strong></p><blockquote>${escapeHtml(message).replace(/\n/g, "<br>")}</blockquote>` : ""}
+        <p><strong>Submitted:</strong> ${inserted.created_at}</p>
+        <p><strong>Request ID:</strong> ${inserted.id}</p>
+        <hr>
+        <p>Review and respond in the moderation dashboard.</p>
+      `;
+      await sendEmail(resendKey, {
+        from: "Nolto Support <noreply@nolto.social>", to, reply_to: email,
+        subject: `[Nolto] MFA recovery request from ${email}`, html,
+      });
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const admin = createClient(supabaseUrl, serviceKey);
-
-    // Try to identify caller (optional — they're often locked out)
-    let userId: string | null = null;
-    const authHeader = req.headers.get("Authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      const { data } = await admin.auth.getUser(authHeader.replace("Bearer ", ""));
-      userId = data.user?.id ?? null;
-    }
-
-    // Basic abuse guard: max 3 pending requests per email in last hour
-    const { count } = await admin
-      .from("mfa_recovery_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("email", email)
-      .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
-
-    if ((count ?? 0) >= 3) {
-      return new Response(
-        JSON.stringify({ error: "Too many requests. Please wait before trying again." }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
-    const { data: inserted, error: insertError } = await admin
-      .from("mfa_recovery_requests")
-      .insert({
-        user_id: userId,
-        email,
-        username,
-        message,
-        attempted_login_email: attemptedLoginEmail,
-      })
-      .select("id, created_at")
-      .single();
-
-    if (insertError) {
-      console.error("Failed to insert recovery request:", insertError);
-      return new Response(
-        JSON.stringify({ error: "Could not save your request" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
-    // Notify admins by email (best-effort — don't fail the request if email fails)
-    try {
-      const { data: adminRoles } = await admin
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin");
-
-      const adminUserIds = (adminRoles ?? []).map((r) => r.user_id);
-      const adminEmails: string[] = [];
-
-      for (const id of adminUserIds) {
-        const { data } = await admin.auth.admin.getUserById(id);
-        if (data.user?.email) adminEmails.push(data.user.email);
-      }
-
-      const resendKey = Deno.env.get("RESEND_API_KEY");
-
-      if (adminEmails.length > 0 && resendKey) {
-        const html = `
-          <h2>New MFA recovery request</h2>
-          <p><strong>Form email:</strong> ${escapeHtml(email)}</p>
-          ${attemptedLoginEmail ? `<p><strong>User-supplied email context (unverified):</strong> ${escapeHtml(attemptedLoginEmail)}</p>` : ""}
-          <p>Form details are unverified and do not prove a successful login or ownership of an account.</p>
-          ${username ? `<p><strong>Username:</strong> ${escapeHtml(username)}</p>` : ""}
-          ${message ? `<p><strong>Message:</strong></p><blockquote>${escapeHtml(message).replace(/\n/g, "<br>")}</blockquote>` : ""}
-          <p><strong>Submitted:</strong> ${inserted.created_at}</p>
-          <p><strong>Request ID:</strong> ${inserted.id}</p>
-          <hr>
-          <p>Review and respond in the moderation dashboard.</p>
-        `;
-
-        await sendEmail(resendKey, {
-          from: "Nolto Support <noreply@nolto.social>", to: adminEmails, reply_to: email,
-          subject: `[Nolto] MFA recovery request from ${email}`, html,
-        });
-      }
-    } catch (notifyError) {
-      console.error("Admin notification failed (non-fatal):", notifyError);
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, id: inserted.id }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  } catch (err) {
-    console.error("Unexpected error:", err);
-    return new Response(
-      JSON.stringify({ error: "Unexpected error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+  } catch (error) {
+    // The request is saved and visible in the moderation dashboard.
+    console.error("Admin notification failed", error);
   }
-});
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+  return jsonResponse({ success: true, id: inserted.id });
+}));

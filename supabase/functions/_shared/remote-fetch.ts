@@ -12,10 +12,10 @@ export function remoteUrl(input: string): URL {
 
 export function isPublicAddress(address: string): boolean {
   if (address.includes(":")) {
-    // Permit global unicast only; exclude mapped IPv4, ULA, loopback, link-local and documentation.
+    // Permit global unicast only; exclude mapped IPv4, ULA, loopback, link-local, documentation and
+    // the Teredo (2001:0000::/32) and 6to4 (2002::/16) tunnels, which can carry a private IPv4 address.
     const ip = address.toLowerCase();
-    return /^[23][0-9a-f]{0,3}:/.test(ip) && !ip.startsWith("2001:db8:") &&
-      !ip.startsWith("2001:0:") && !ip.startsWith("2002:");
+    return /^[23][0-9a-f]{3}:/.test(ip) && !/^2001:(?:0?db8:|0{0,4}:)/.test(ip) && !ip.startsWith("2002:");
   }
   const parts = address.split(".").map(Number);
   if (parts.length !== 4 || parts.some(x => !Number.isInteger(x) || x < 0 || x > 255)) return false;
@@ -50,7 +50,8 @@ export async function readJson(response: Response, maxBytes = 1024 * 1024): Prom
   return JSON.parse(await readBody(response, maxBytes));
 }
 
-export async function readBody(message: Request | Response, maxBytes = 1024 * 1024): Promise<string> {
+/** Reads at most maxBytes and always releases the connection, whatever the sender claims about length. */
+export async function readBytes(message: Request | Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
   const reader = message.body?.getReader();
   if (!reader) throw new Error("Empty body");
   let size = 0;
@@ -60,15 +61,18 @@ export async function readBody(message: Request | Response, maxBytes = 1024 * 10
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > maxBytes) throw new Error("Document too large");
+      if (size > maxBytes) throw new RangeError("Document too large");
       chunks.push(value);
     }
   } finally { await reader.cancel(); }
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
+
+export const readBody = async (message: Request | Response, maxBytes = 1024 * 1024): Promise<string> =>
+  new TextDecoder().decode(await readBytes(message, maxBytes));
 
 export async function fetchActorDocument(actorUrl: string) {
   const data = await readJson(await remoteFetch(actorUrl, { headers: { Accept: "application/activity+json" } }));

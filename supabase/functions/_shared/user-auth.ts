@@ -59,16 +59,16 @@ export async function requestBody(req: Request, maxBytes = 32768): Promise<Recor
   } catch { throw new HttpError(400, "Invalid or oversized JSON request"); }
 }
 
-export function requireWorker(req: Request) {
+const isWorker = (req: Request) => {
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) throw new HttpError(401, "Worker credentials required");
+  return !!secret && req.headers.get("authorization") === `Bearer ${secret}`;
+};
+
+export function requireWorker(req: Request) {
+  if (!isWorker(req)) throw new HttpError(401, "Worker credentials required");
 }
 
-export async function requireAdmin(req: Request, allowWorker = false) {
-  if (allowWorker) {
-    const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (secret && req.headers.get("authorization") === `Bearer ${secret}`) return;
-  }
+export async function requireAdmin(req: Request) {
   const { user, client } = await requireUser(req);
   const { data, error } = await client.rpc("is_admin", { _user_id: user.id });
   if (error) throw error;
@@ -77,7 +77,7 @@ export async function requireAdmin(req: Request, allowWorker = false) {
 }
 
 export const adminHandler = (handler: (req: Request) => Promise<Response>) => postHandler(async req => {
-  await requireAdmin(req, true);
+  if (!isWorker(req)) await requireAdmin(req);
   return handler(req);
 });
 export const workerHandler = (handler: (req: Request) => Promise<Response>) => postHandler(async req => {

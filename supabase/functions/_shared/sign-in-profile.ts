@@ -1,5 +1,5 @@
 /** Profile details a member already published at their sign-in provider. */
-import { remoteFetch, readJson } from './remote-fetch.ts';
+import { remoteFetch, readBytes, readJson } from './remote-fetch.ts';
 
 const RESERVED = new Set(['admin', 'administrator', 'support', 'security', 'nolto', 'root', 'system', 'moderator']);
 const PICTURE_HOSTS = { bluesky: /^cdn\.bsky\.app$/, google: /^lh[0-9]\.googleusercontent\.com$/ } as const;
@@ -53,22 +53,8 @@ export async function blueskyProfile(did: string, timeoutMs = 5000) {
 
 export async function fetchPicture(url: string) {
   const response = await remoteFetch(url, { headers: { Accept: 'image/jpeg,image/png,image/webp' } });
-  const reader = response.body?.getReader();
-  if (!response.ok || !reader) { await reader?.cancel(); throw new Error('Picture unavailable'); }
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > MAX_PICTURE_BYTES) throw new Error('Picture too large');
-      chunks.push(value);
-    }
-  } finally { await reader.cancel(); }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  if (!response.ok) { await response.body?.cancel(); throw new Error('Picture unavailable'); }
+  const bytes = await readBytes(response, MAX_PICTURE_BYTES);
   const type = imageType(bytes);
   if (!type) throw new Error('Unsupported picture type');
   return { bytes, ...type };
