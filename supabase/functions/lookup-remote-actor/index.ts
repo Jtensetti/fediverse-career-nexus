@@ -1,6 +1,7 @@
 import { outboundBudget } from "../_shared/outbound-budget.ts";
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { postHandler, requestBody, requireUser, HttpError } from "../_shared/user-auth.ts";
+import { fetchActorAs } from "../_shared/http-signature.ts";
 import { cacheRemoteActor } from "../_shared/remote-actors.ts";
 import { remoteUrl, remoteFetch, readJson, fetchActorDocument } from "../_shared/remote-fetch.ts";
 
@@ -22,7 +23,8 @@ Deno.serve(postHandler(async req => {
   const actorUrl = webfinger.links?.find((link: { rel?: string; type?: string; href?: string }) =>
     link.rel === "self" && ["application/activity+json", 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'].includes(link.type || ""))?.href;
   if (typeof actorUrl !== "string") throw new HttpError(404, "No ActivityPub account found");
-  const actor = await fetchActorDocument(actorUrl);
+  const { data: own } = await db.from("actors").select("id").eq("user_id", user.id).eq("is_remote", false).eq("status", "active").maybeSingle();
+  const actor = await (own ? fetchActorAs(own.id, actorUrl) : fetchActorDocument(actorUrl));
   await cacheRemoteActor(db, actorUrl, actor);
   return jsonResponse({ success: true, actorUrl, inbox: actor.inbox, cached: false });
 }));

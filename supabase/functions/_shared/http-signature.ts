@@ -84,13 +84,7 @@ export async function signRequest(
   const target = new URL(url);
   const pathWithQuery = target.pathname + target.search;
   
-  // Generate digest of the body
   const encoder = new TextEncoder();
-  const data = encoder.encode(body);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  const digestHeader = `SHA-256=${encodeBase64(hash)}`;
-  headers.set('Digest', digestHeader);
-  
   // Get the date value if it exists, or set it if it doesn't
   const date = headers.get('Date') || new Date().toUTCString();
   if (!headers.has('Date')) {
@@ -102,14 +96,17 @@ export async function signRequest(
     headers.set('Host', target.host);
   }
   
-  // Prepare the string to sign
-  const headersToSign = ['(request-target)', 'host', 'date', 'digest'];
+  // Prepare the string to sign; a GET has no body to digest
   const headerValues: Record<string, string> = {
     '(request-target)': `${method.toLowerCase()} ${pathWithQuery}`,
     host: target.host,
     date: date,
-    digest: digestHeader
   };
+  if (method.toUpperCase() !== 'GET') {
+    headerValues.digest = `SHA-256=${encodeBase64(await crypto.subtle.digest('SHA-256', encoder.encode(body)))}`;
+    headers.set('Digest', headerValues.digest);
+  }
+  const headersToSign = Object.keys(headerValues);
   
   const stringToSign = headersToSign
     .map(header => `${header}: ${headerValues[header]}`)
@@ -301,7 +298,7 @@ export async function signedFetch(
   if (!headers.has("Host")) {
     headers.set("Host", new URL(url).host);
   }
-  if (!headers.has("Content-Type")) {
+  if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"');
   }
   if (!headers.has("Accept")) {
@@ -332,16 +329,20 @@ export async function signedFetch(
   }
 }
 
+/** Fetch an account, signed by this local actor when the other server requires it. */
+export const fetchActorAs = (localActorId: string, actorUrl: string) =>
+  fetchActorDocument(actorUrl, url => signedFetch(url, { method: "GET" }, localActorId));
+
 /**
- * Get public key for a given keyId by fetching the actor profile
+ * The key an account signs with, if the account itself names it. The key id may be a fragment of the
+ * account address (Mastodon) or an address of its own (GoToSocial), but always on the same server.
  */
-export async function fetchPublicKey(keyId: string, expectedActor?: string): Promise<string | null> {
+export async function fetchPublicKey(keyId: string, actorUrl: string, localActorId?: string | null): Promise<string | null> {
   try {
-    const actorUrl = keyId.split('#')[0];
-    if (expectedActor && actorUrl !== expectedActor) return null;
-    const data = await fetchActorDocument(actorUrl);
+    if (new URL(keyId).origin !== new URL(actorUrl).origin) return null;
+    const data = await (localActorId ? fetchActorAs(localActorId, actorUrl) : fetchActorDocument(actorUrl));
     const key = data.publicKey;
-    if (key?.id !== keyId || key?.owner !== data.id || (expectedActor && key.owner !== expectedActor)) return null;
+    if (key?.id !== keyId || key.owner !== actorUrl) return null;
     return typeof key.publicKeyPem === "string" ? key.publicKeyPem : null;
   } catch { return null; }
 }

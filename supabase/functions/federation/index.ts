@@ -1,10 +1,9 @@
 import { collectPages } from "../_shared/export-pagination.ts";
 import { deliverInboxes } from "../_shared/delivery.ts";
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
-import { signedFetch } from "../_shared/http-signature.ts";
+import { fetchActorAs, signedFetch } from "../_shared/http-signature.ts";
 import { HttpError, requestBody, workerHandler } from "../_shared/user-auth.ts";
 import { cacheRemoteActor, isFreshActor } from "../_shared/remote-actors.ts";
-import { fetchActorDocument } from "../_shared/remote-fetch.ts";
 import { buildActorUrl, buildFollowersUrl, getFederationBaseUrl, isLocalUrl } from "../_shared/federation-urls.ts";
 import { CONTEXT, PUBLIC, localObject, isPublic } from "../_shared/local-content.ts";
 import { resolveReplyAddress, reactionActivity } from '../_shared/federated-interactions.ts';
@@ -94,7 +93,7 @@ Deno.serve(workerHandler(async (req) => {
               const cached = known.get(recipient);
               let remote = cached?.actor_data;
               if (remote?.id !== recipient || !isFreshActor(cached)) {
-                remote = await fetchActorDocument(recipient);
+                remote = await fetchActorAs(item.actor_id, recipient);
                 await cacheRemoteActor(db, recipient, remote);
               }
               const inbox = remote.endpoints?.sharedInbox || remote.inbox;

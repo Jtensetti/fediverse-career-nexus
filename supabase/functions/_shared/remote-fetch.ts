@@ -74,8 +74,14 @@ export async function readBytes(message: Request | Response, maxBytes: number): 
 export const readBody = async (message: Request | Response, maxBytes = 1024 * 1024): Promise<string> =>
   new TextDecoder().decode(await readBytes(message, maxBytes));
 
-export async function fetchActorDocument(actorUrl: string) {
-  const data = await readJson(await remoteFetch(actorUrl, { headers: { Accept: "application/activity+json" } }));
+/** Some servers (GoToSocial, Mastodon in secure mode) answer only signed requests: retry through `signed`. */
+export async function fetchActorDocument(actorUrl: string, signed?: (url: string) => Promise<Response>) {
+  let response = await remoteFetch(actorUrl, { headers: { Accept: "application/activity+json" } });
+  if (signed && [401, 403].includes(response.status)) {
+    await response.body?.cancel();
+    response = await signed(actorUrl);
+  }
+  const data = await readJson(response);
   if (data.id !== actorUrl || typeof data.inbox !== "string") throw new Error("Remote actor identity does not match its URL");
   remoteUrl(data.inbox);
   return data;

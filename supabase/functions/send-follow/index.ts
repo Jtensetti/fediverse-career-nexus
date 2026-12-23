@@ -2,9 +2,9 @@ import { outboundBudget } from "../_shared/outbound-budget.ts";
 import { userHandler, requestBody } from "../_shared/user-auth.ts";
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { buildActorUrl, buildActivityId } from "../_shared/federation-urls.ts";
-import { fetchActorDocument, remoteFetch, readJson, remoteUrl } from "../_shared/remote-fetch.ts";
+import { remoteFetch, readJson, remoteUrl } from "../_shared/remote-fetch.ts";
 import { cacheRemoteActor } from "../_shared/remote-actors.ts";
-import { signedFetch } from "../_shared/http-signature.ts";
+import { fetchActorAs, signedFetch } from "../_shared/http-signature.ts";
 
 async function resolveAccount(acct: string): Promise<string> {
   const match = /^@?([^@\s]+)@([^@\s/]+)$/.exec(acct.trim());
@@ -38,7 +38,7 @@ Deno.serve(userHandler(async (req, { user }) => {
     const { data: actorBlock, error: actorBlockError } = await db.from("blocked_actors").select("status").eq("actor_url", remoteActorUrl).maybeSingle();
     if (domainBlockError || actorBlockError) throw domainBlockError || actorBlockError;
     if (action === "follow" && (domainBlock?.status === "blocked" || actorBlock?.status === "blocked")) return jsonResponse({ error: "This account is blocked by the instance" }, 403);
-    const remoteActor = await fetchActorDocument(remoteActorUrl);
+    const remoteActor = await fetchActorAs(actor.id, remoteActorUrl);
     const { data: existing, error: lookupError } = await db.from("outgoing_follows")
       .select("id, status, follow_activity_id").eq("local_actor_id", actor.id).eq("remote_actor_url", remoteActorUrl).maybeSingle();
     if (lookupError) throw lookupError;

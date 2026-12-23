@@ -1,11 +1,11 @@
 import { linkRemoteReply, localObjectId, resolveKnownObject } from '../_shared/federated-interactions.ts';
 import { buildActivityId, buildActorUrl, functionPath, isLocalUrl } from '../_shared/federation-urls.ts';
-import { fetchPublicKey, verifySignature } from '../_shared/http-signature.ts';
+import { fetchActorAs, fetchPublicKey, verifySignature } from '../_shared/http-signature.ts';
 import { jsonResponse, serviceClient } from '../_shared/local-actor.ts';
 import { CONTEXT, PUBLIC } from '../_shared/local-content.ts';
 import { outboundBudget, requestAddress } from '../_shared/outbound-budget.ts';
 import { cacheRemoteActor, remoteActorId } from '../_shared/remote-actors.ts';
-import { fetchActorDocument, readBody } from '../_shared/remote-fetch.ts';
+import { readBody } from '../_shared/remote-fetch.ts';
 import { HttpError, postHandler } from '../_shared/user-auth.ts';
 
 const db = serviceClient();
@@ -55,7 +55,7 @@ async function namedRecipient(username: string): Promise<string> {
 async function sharedRecipient(activity: Activity): Promise<string | null> {
   const answer = ['Accept', 'Reject'].includes(activity.type);
   const audience = strings(
-    ['Follow', 'Block'].includes(activity.type) ? idOf(activity.object) : undefined,
+    ['Follow', 'Block', 'Flag'].includes(activity.type) ? [activity.object].flat().map(idOf) : undefined,
     answer ? activity.object?.actor : undefined, activity.to, activity.cc);
   const names = audience.filter(isLocalUrl).map(address => address.match(/\/functions\/v1\/actor\/([^/?#]+)/)?.[1])
     .filter((name): name is string => !!name).slice(0, 50);
@@ -99,7 +99,7 @@ const follow: Handler = async (activity, recipientId) => {
   const actor = await localActor(recipientId);
   const actorUrl = buildActorUrl(actor.preferred_username);
   if (idOf(activity.object) !== actorUrl) throw new HttpError(400, 'Follow target mismatch');
-  await cacheRemoteActor(db, activity.actor, await fetchActorDocument(activity.actor));
+  await cacheRemoteActor(db, activity.actor, await fetchActorAs(recipientId, activity.actor));
   check(await db.from('actor_followers').upsert({
     local_actor_id: recipientId, follower_actor_url: activity.actor, follow_activity_id: activity.id,
     status: actor.manually_approves_followers ? 'pending' : 'accepted',
@@ -157,7 +157,7 @@ const create: Handler = async (activity, recipientId) => {
   const { data: cached } = check(await db.from('remote_actors_cache').select('id').eq('actor_url', activity.actor).maybeSingle());
   if (!cached) {
     // The post is already stored; a missing display name is no reason to have it redelivered.
-    try { await cacheRemoteActor(db, activity.actor, await fetchActorDocument(activity.actor)); }
+    try { await cacheRemoteActor(db, activity.actor, await fetchActorAs(recipientId, activity.actor)); }
     catch { console.warn('Could not cache the remote author'); }
   }
 };
@@ -212,7 +212,7 @@ const move: Handler = async (activity, recipientId) => {
   const oldUrl = activity.actor, newUrl = idOf(activity.target);
   if (idOf(activity.object) !== oldUrl || !newUrl) throw new HttpError(400, 'Move must name the sender and a new account');
   await audit(activity, recipientId, { object_type: 'Person' });
-  const newAccount = await fetchActorDocument(newUrl);
+  const newAccount = await fetchActorAs(recipientId, newUrl);
   if (![newAccount.alsoKnownAs].flat().includes(oldUrl)) return;
   await cacheRemoteActor(db, newUrl, newAccount);
 
@@ -261,7 +261,7 @@ const HANDLERS: Record<string, Handler> = {
   Like: like, Announce: announce, Delete: remove, Update: update, Move: move, Flag: flag, Block: block,
 };
 
-async function verifiedActivity(req: Request): Promise<Activity> {
+async function readActivity(req: Request): Promise<{ activity: Activity; body: string }> {
   if (Number(req.headers.get('content-length')) > MAX_BYTES) throw new HttpError(413, 'Activity too large');
   let body: string, activity: Activity;
   try { body = await readBody(req, MAX_BYTES); activity = JSON.parse(body); }
@@ -269,10 +269,8 @@ async function verifiedActivity(req: Request): Promise<Activity> {
   if (![activity?.id, activity?.actor, activity?.type].every(value => typeof value === 'string')) {
     throw new HttpError(400, 'Activity id, type and actor are required');
   }
-  // Ownership is exact, not merely a matching hostname (two users share one host).
-  if (!await verifySignature(req, body, keyId => fetchPublicKey(keyId, activity.actor))) throw new HttpError(401, 'Invalid signature or actor ownership');
   if (isLocalUrl(activity.actor)) throw new HttpError(403, 'Local actors do not deliver here');
-  return activity;
+  return { activity, body };
 }
 
 /** Posts must be public and belong to the actor that signed the delivery. */
@@ -295,7 +293,11 @@ Deno.serve(postHandler(async req => {
   logRequest(remoteHost, url.pathname);
 
   const named = path.length ? await namedRecipient(path[0]) : null;
-  const activity = await verifiedActivity(req);
+  const { activity, body } = await readActivity(req);
+  // The concerned local actor also signs the key lookup, for servers that answer only signed requests.
+  const localRecipient = named ?? await sharedRecipient(activity);
+  // Ownership is exact, not merely a matching hostname (two users share one host).
+  if (!await verifySignature(req, body, keyId => fetchPublicKey(keyId, activity.actor, localRecipient))) throw new HttpError(401, 'Invalid signature or actor ownership');
 
   // From here the sender is verified: an unsigned request cannot frame another server.
   const senderHost = new URL(activity.actor).hostname.toLowerCase();
@@ -313,7 +315,7 @@ Deno.serve(postHandler(async req => {
     .eq('activity_id', activity.id).eq('actor_url', activity.actor).maybeSingle());
   if (received) return jsonResponse({ success: true }, 202);
 
-  const recipientId = named ?? (activity.type === 'Flag' ? null : await sharedRecipient(activity));
+  const recipientId = activity.type === 'Flag' ? named : localRecipient;
   if (!recipientId && activity.type !== 'Flag') return jsonResponse({ success: true, note: 'no local recipient' }, 202);
   requirePublicOwnedObject(activity);
 

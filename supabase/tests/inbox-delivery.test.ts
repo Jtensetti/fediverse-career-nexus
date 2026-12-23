@@ -1,13 +1,16 @@
 // Runs the deployed inbox and delivery worker with real signatures against a small in-memory
 // stand-in for the database API. No network is used; an unexpected request fails the test.
 import { strict as assert } from 'node:assert';
-import { generateRsaKeyPair, signRequest } from '../functions/_shared/http-signature.ts';
+import { generateRsaKeyPair, parseSignatureHeader, pemToPublicKeyBuffer, signRequest } from '../functions/_shared/http-signature.ts';
 
 const BACKEND = 'https://backend.example', PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 const ALICE = 'https://peer.example/users/alice', MALLORY = 'https://evil.example/users/mallory', BLOCKED = 'https://blocked.example/users/x';
 const MOVED = 'https://new.example/users/alice', TRAP = 'https://evil.example/users/trap';
+// Like GoToSocial: a key address of its own, and accounts shown only to signed requests.
+const SECURE = 'https://secure.example/users/sam', SECURE_KEY = `${SECURE}/main-key`;
 const local = (name: string) => `https://nolto.social/functions/v1/actor/${name}`;
 const keys = await generateRsaKeyPair();
+const publicKey = await crypto.subtle.importKey('spki', pemToPublicKeyBuffer(keys.publicKey), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 // Real columns of the table that the code once read a missing column from.
@@ -82,13 +85,13 @@ try { await import('../functions/inbox/index.ts'); await import('../functions/fe
 finally { Deno.serve = original.serve; Deno.env.get = original.get; }
 const [inbox, worker] = handlers;
 
-type State = ReturnType<typeof store> & { send: (activity: Row, path?: string) => Promise<number>; delivered: { inbox: string; activity: Row }[]; fetched: string[] };
+type State = ReturnType<typeof store> & { send: (activity: Row, path?: string, keyId?: string) => Promise<number>; delivered: { inbox: string; activity: Row }[]; fetched: string[] };
 function scenario(name: string, run: (state: State) => Promise<void>) {
   Deno.test(name, async () => {
     const state = { ...store(), delivered: [], fetched: [] } as unknown as State;
-    state.send = async (activity, path = '') => {
+    state.send = async (activity, path = '', keyId = `${activity.actor}#main-key`) => {
       const url = `https://nolto.social/functions/v1/inbox${path}`, body = JSON.stringify(activity), headers = new Headers();
-      await signRequest(url, 'POST', headers, body, keys.privateKey, `${activity.actor}#main-key`);
+      await signRequest(url, 'POST', headers, body, keys.privateKey, keyId);
       const response = await inbox(new Request(url, { method: 'POST', headers, body }));
       await response.body?.cancel();
       return response.status;
@@ -103,6 +106,15 @@ function scenario(name: string, run: (state: State) => Promise<void>) {
       if ([ALICE, MALLORY, BLOCKED, MOVED, TRAP].includes(url)) {
         state.fetched.push(url);
         return Response.json({ id: url, inbox: `${url}/inbox`, publicKey: { id: `${url}#main-key`, owner: url, publicKeyPem: keys.publicKey }, ...extra[url] });
+      }
+      if (url === SECURE) {
+        const signature = parseSignatureHeader(req.headers.get('signature') ?? '');
+        state.fetched.push(signature?.keyId ?? 'unsigned');
+        if (!signature) return new Response(null, { status: 401 });
+        assert.equal(signature.headers, '(request-target) host date');
+        const text = `(request-target): get /users/sam\nhost: secure.example\ndate: ${req.headers.get('date')}`;
+        assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, Uint8Array.from(atob(signature.signature), c => c.charCodeAt(0)), new TextEncoder().encode(text)));
+        return Response.json({ id: SECURE, inbox: `${SECURE}/inbox`, publicKey: { id: SECURE_KEY, owner: SECURE, publicKeyPem: keys.publicKey } });
       }
       if (url.endsWith('/inbox')) { state.delivered.push({ inbox: url, activity: await req.json() }); return new Response(null, { status: 202 }); }
       throw new Error(`Unexpected outbound request ${url}`);
@@ -201,4 +213,26 @@ scenario('queued posts are delivered, and a follower address is looked up once a
   assert.deepEqual(state.delivered.map(item => item.inbox), [`${ALICE}/inbox`, `${ALICE}/inbox`]);
   assert.deepEqual(state.fetched, [ALICE]);
   assert.equal((await run('Bearer someone-else')).status, 401);
+});
+
+scenario('a server that answers only signed requests can follow, be answered and report', async state => {
+  const activity = { id: 'https://secure.example/follows/1', type: 'Follow', actor: SECURE, object: local('ann') };
+  assert.equal(await state.send(activity, '', SECURE_KEY), 202);
+  assert.deepEqual(new Set(state.fetched), new Set(['unsigned', `${local('ann')}#main-key`]));
+  assert.deepEqual(state.table('actor_followers').map(row => row.follower_actor_url), [SECURE]);
+  state.table('remote_actors_cache').length = 0;
+  Object.assign(state.table('federation_queue_partitioned')[0], { attempts: 0, partition_key: 3 });
+  await (await worker(new Request(`${BACKEND}/functions/v1/federation`, { method: 'POST', headers: { authorization: 'Bearer test-service' }, body: '{}' }))).body?.cancel();
+  assert.deepEqual(state.delivered.map(item => [item.inbox, item.activity.type]), [[`${SECURE}/inbox`, 'Accept']]);
+  assert.equal(await state.send({ id: 'https://secure.example/flags/1', type: 'Flag', actor: SECURE, content: 'spam', object: [local('ben')] }, '', SECURE_KEY), 202);
+  assert.equal(state.table('federation_alerts').length, 1);
+  assert.deepEqual(state.table('activities').map(row => row.actor_id), ['ann-actor', null]);
+});
+
+scenario('an account can only sign with the key it names itself', async state => {
+  for (const [n, key] of [`${SECURE}/other-key`, 'https://secure.example/users/eve/main-key', `${MALLORY}#main-key`, 'not a url'].entries()) {
+    assert.equal(await state.send({ id: `https://secure.example/follows/${n}`, type: 'Follow', actor: SECURE, object: local('ann') }, '/ann', key), 401, key);
+  }
+  assert.equal(await state.send(follow(9), '/ann', `${MALLORY}#main-key`), 401);
+  assert.equal(state.table('actor_followers').length, 0);
 });

@@ -2,7 +2,7 @@ import { outboundBudget } from "../_shared/outbound-budget.ts";
 import { userHandler, requestBody } from "../_shared/user-auth.ts";
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { buildActorUrl, buildActivityId } from "../_shared/federation-urls.ts";
-import { fetchActorDocument } from "../_shared/remote-fetch.ts";
+import { fetchActorAs } from "../_shared/http-signature.ts";
 Deno.serve(userHandler(async (req, { user }) => {
   const db = serviceClient();
   await outboundBudget(db, "send-move", user.id, 5);
@@ -15,7 +15,7 @@ Deno.serve(userHandler(async (req, { user }) => {
     if (error) throw error;
     const actorUrl = buildActorUrl(actor.preferred_username);
     if (new_account_url === actorUrl) return jsonResponse({ error: "Choose a different account" }, 400);
-    const target = await fetchActorDocument(new_account_url);
+    const target = await fetchActorAs(actor.id, new_account_url);
     if (!Array.isArray(target.alsoKnownAs) || !target.alsoKnownAs.includes(actorUrl)) return jsonResponse({ error: "Add your Nolto actor URL as an alias on the destination account first." }, 409);
     const activity = { "@context": "https://www.w3.org/ns/activitystreams", id: buildActivityId(), type: "Move", actor: actorUrl,
       object: actorUrl, target: target.id, to: ["https://www.w3.org/ns/activitystreams#Public"] };
