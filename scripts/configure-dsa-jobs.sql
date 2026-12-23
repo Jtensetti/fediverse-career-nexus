@@ -23,5 +23,7 @@ SELECT cron.schedule('nolto-dsa-mail','3-59/5 * * * *',$job$
       OR (state = 'sending' AND claimed_at < now() - interval '15 minutes'))
     OR (extract(hour FROM now()) = 3 AND extract(minute FROM now()) < 8);
 $job$);
+-- Hourly (24 runs a day), database only: lifts content holds whose period has ended. Never lifts early.
+SELECT cron.schedule('nolto-dsa-expiry','37 * * * *','SELECT public.dsa_expire_restrictions()');
 COMMIT;
--- To stop: SELECT cron.unschedule('nolto-dsa-mail');
+-- To stop: SELECT cron.unschedule('nolto-dsa-mail'); SELECT cron.unschedule('nolto-dsa-expiry');

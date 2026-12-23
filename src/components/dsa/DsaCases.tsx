@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { staffApplyContent, staffCase, staffDecide, staffEndRestriction, staffImplement, staffOpen, staffQueue, staffTriage, type StaffCase } from "@/services/dsa/dsaService";
 import { BASIS, IMPLEMENTATION, KIND, MEASURES, OUTCOME, PRIORITY, PROOF, REVIEW, SOURCE, STATUS, date, dateTime, durationText, label, useTr, type Tr } from "./lang";
 
-const HIDES = ["visibility_restricted", "content_removed"];
+const HIDES = ["content_removed"];
 const BANS = ["account_suspended", "account_terminated"];
 const CONTENT_KIND: Record<string, [string, string]> = { post: ["Inlägg", "Post"], article: ["Artikel", "Article"], comment: ["Kommentar", "Comment"] };
 
@@ -125,7 +125,7 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
         <div><Button type="submit" disabled={run.isPending || !seen}>{HIDES.includes(d.measure) ? tr("Dölj nu", "Hide now") : tr("Återställ nu", "Restore now")}</Button></div>
       </form> : <form className="grid gap-2 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffImplement(d.id!, done, unverified).then(() => setDone(""))); }}>
         <p>{banRelated(d.measure)
-          ? tr("Stäng av kontot eller häv avstängningen med de vanliga verktygen och anteckna det sedan här. Nolto kontrollerar det mot listan över avstängningar och vägrar om det inte stämmer.", "Suspend the account or lift the suspension with the usual tools, then record it here. Nolto checks it against the ban list and refuses if it does not match.")
+          ? tr("Stäng av kontot eller häv avstängningen med de vanliga verktygen och anteckna det sedan här. Nolto kontrollerar mot listan över avstängningar att kontot är avstängt och att längden stämmer med beslutet (antal dagar från att avstängningen sattes, eller tills vidare), och vägrar annars. Nolto skapar eller ändrar ingen avstängning.", "Suspend the account or lift the suspension with the usual tools, then record it here. Nolto checks against the ban list that the account is suspended and that the length matches the decision (days counted from when the suspension was set, or indefinite), and refuses otherwise. Nolto creates or changes no suspension.")
           : tr("Nolto kan inte kontrollera den här åtgärden. Genomför den själv och anteckna vad som gjordes. Den sparas som en uppgift från dig, inte som kontrollerad.", "Nolto cannot check this measure. Carry it out yourself and record what was done. It is stored as your statement, not as verified.")}</p>
         <Field id={`i-${id}-${d.level}`} text={tr("Vad gjordes?", "What was done?")} value={done} onChange={setDone} rows={2} />
         {!banRelated(d.measure) && <div className="flex items-start gap-3"><Checkbox id={`un-${id}-${d.level}`} checked={unverified} onCheckedChange={value => setUnverified(value === true)} className="mt-1" />
@@ -137,7 +137,7 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
     {content && <section className="space-y-2 text-sm"><h4 className="font-semibold">{tr("Innehållets läge enligt Nolto", "State of the item according to Nolto")}</h4>
       <p>{content.supported ? stateLine : tr("Kan inte kontrolleras av Nolto: ärendet pekar inte på ett lokalt inlägg, en artikel eller en kommentar som tillhör den berörda. Åtgärder antecknas för hand.", "Cannot be checked by Nolto: the case does not point at a local post, article or comment owned by the affected person. Measures are recorded by hand.")}</p>
       {(data.restrictions ?? []).filter(x => x.period_ended).map(x => <form key={x.id} className="grid gap-2 rounded-lg border border-destructive p-3" onSubmit={event => { event.preventDefault(); run.mutate(() => staffEndRestriction(x.id, content.revision)); }}>
-        <p>{tr("Tiden för begränsningen gick ut", "The period of the restriction ended")}{" "}{date(x.ends_at)}{". "}{tr("Den hävs inte av sig själv.", "It is not lifted by itself.")}</p>
+        <p>{tr("Tiden för begränsningen gick ut", "The period of the restriction ended")}{" "}{date(x.ends_at)}{". "}{tr("Nolto häver den automatiskt inom en timme. Står ärendet kvar här har den automatiska hävningen misslyckats; häv den då här.", "Nolto lifts it automatically within the hour. If the case is still shown here, the automatic lifting failed; lift it here instead.")}</p>
         <div className="flex items-start gap-3"><Checkbox id={`end-${x.id}`} checked={seen} onCheckedChange={value => setSeen(value === true)} className="mt-1" />
           <Label htmlFor={`end-${x.id}`} className="font-normal">{tr("Jag har sett innehållet som det ser ut nu och bekräftar att begränsningen hävs.", "I have looked at the item as it is now and confirm that the restriction is lifted.")}</Label></div>
         <div><Button type="submit" disabled={run.isPending || !seen}>{tr("Häv begränsningen", "Lift the restriction")}</Button></div>
@@ -161,7 +161,8 @@ function CaseDetail({ id, isAdmin, tr }: { id: string; isAdmin: boolean; tr: Tr 
     }}>
       <h4 className="font-semibold sm:col-span-2">{review ? tr("Omprövning", "Review") : tr("Beslut med skäl", "Decision with reasons")}</h4>
       {review && <Pick id={`r-${id}`} text={tr("Resultat", "Result")} value={decision.review_result} onChange={set("review_result")} options={REVIEW} tr={tr} />}
-      {(!review || decision.review_result !== "upheld") && <Pick id={`m-${id}`} text={tr("Åtgärd", "Measure")} value={decision.measure} onChange={set("measure")} options={MEASURES} tr={tr} />}
+      {(!review || decision.review_result !== "upheld") && <Pick id={`m-${id}`} text={tr("Åtgärd", "Measure")} value={decision.measure} onChange={set("measure")} options={content?.supported ? Object.fromEntries(Object.entries(MEASURES).filter(([key]) => key !== "visibility_restricted")) : MEASURES} tr={tr} />}
+      {(!review || decision.review_result !== "upheld") && content?.supported && <p className="text-sm text-muted-foreground sm:col-span-2">{tr("Begränsad synlighet går inte att välja här: Nolto kan bara dölja ett lokalt inlägg, en artikel eller en kommentar helt.", "Reduced visibility cannot be chosen here: Nolto can only hide a local post, article or comment completely.")}</p>}
       <Pick id={`b-${id}`} text={tr("Grund", "Basis")} value={decision.basis} onChange={set("basis")} options={BASIS} tr={tr} />
       <Field id={`br-${id}`} text={tr("Lagrum eller regel", "Legal provision or rule")} value={decision.basis_reference} onChange={set("basis_reference")} />
       <Field id={`sc-${id}`} text={tr("Omfattning (vad, var)", "Scope (what, where)")} value={decision.scope} onChange={set("scope")} />

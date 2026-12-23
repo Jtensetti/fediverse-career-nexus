@@ -5742,6 +5742,10 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       dsa_content_state: { Args: { p_case: string }; Returns: Json }
+      dsa_expire_restrictions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       dsa_file_appeal: {
         Args: { p_case: string; p_party: string; p_statement: string }
         Returns: Json
@@ -5750,9 +5754,51 @@ export type Database = {
         Args: { p_error?: string; p_id: string; p_state: string }
         Returns: undefined
       }
+      dsa_in_effect: {
+        Args: { p_case: string }
+        Returns: {
+          affected_notified: boolean
+          automated_decision: boolean
+          automated_detection: boolean
+          basis: string
+          basis_reference: string | null
+          case_id: string
+          created_at: string
+          decided_by: string
+          duration: string | null
+          duration_days: number | null
+          duration_indefinite: boolean
+          explanation: string
+          facts: string
+          id: string
+          implementation: string
+          implementation_note: string | null
+          implementation_outcome: string | null
+          implementation_proof: string | null
+          implemented_at: string | null
+          implemented_by: string | null
+          level: number
+          measure: string
+          moderation_action_id: string | null
+          reporter_note: string | null
+          review_result: string | null
+          scope: string | null
+          source_kind: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "dsa_decisions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       dsa_issue_token: {
         Args: { p_hash: string; p_outbox: string }
         Returns: undefined
+      }
+      dsa_lift_expired: {
+        Args: { p_restriction: string; p_revision: string; p_uid: string }
+        Returns: string
       }
       dsa_log: {
         Args: {

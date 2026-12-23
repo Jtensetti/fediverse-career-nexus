@@ -57,7 +57,21 @@ SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_implement(
 RESET ROLE;
 SELECT public.test_assert((SELECT count(*) FROM public.dsa_outbox WHERE template='decision')=2 AND (SELECT count(*) FROM public.notifications WHERE type='dsa_case' AND recipient_id='e1000000-0000-4000-8000-000000000005')=1,'reporter and affected person each get their own decision notice');
 SELECT public.test_assert((SELECT status FROM public.content_reports WHERE reporter_id='e1000000-0000-4000-8000-000000000004')='resolved','the member report is closed with the decision');
+UPDATE public.content_reports SET reviewed_by=NULL WHERE reporter_id='e1000000-0000-4000-8000-000000000004';
+SELECT public.test_assert((SELECT reviewed_by IS NULL AND status='resolved' FROM public.content_reports WHERE reporter_id='e1000000-0000-4000-8000-000000000004'),'deleting the deciding account may clear its name from the report');
+SET ROLE authenticated;
+SELECT public.test_assert((SELECT count(*) FROM public.content_reports)=0,'a moderator cannot list reports and so cannot see who reported');
+RESET ROLE;
 INSERT INTO public.user_bans(id,user_id,banned_by,reason) VALUES ('e3000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','e1000000-0000-4000-8000-000000000001','DSA test');
+SET ROLE authenticated;
+SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_implement((public.dsa_staff_case((SELECT id FROM k))->'decisions'->0->>'id')::uuid,'{"note":"Suspended without an end date"}')$$),'a 30-day decision is not confirmed by a suspension without end date');
+RESET ROLE;
+UPDATE public.user_bans SET expires_at=created_at+interval '90 days' WHERE id='e3000000-0000-4000-8000-000000000001';
+SET ROLE authenticated;
+SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_implement((public.dsa_staff_case((SELECT id FROM k))->'decisions'->0->>'id')::uuid,'{"note":"Suspended for ninety days instead"}')$$),'a 30-day decision is not confirmed by a 90-day suspension');
+RESET ROLE;
+UPDATE public.user_bans SET expires_at=created_at+interval '30 days' WHERE id='e3000000-0000-4000-8000-000000000001';
+SELECT public.test_assert((SELECT count(*) FROM public.user_bans)=1,'checking a suspension creates or changes no ban');
 SET ROLE authenticated;
 SELECT public.dsa_staff_implement((public.dsa_staff_case((SELECT id FROM k))->'decisions'->0->>'id')::uuid,'{"note":"Suspended through the ban dialog"}');
 RESET ROLE;
@@ -166,12 +180,13 @@ SELECT public.test_assert((SELECT r->>'outcome' FROM o2)='restored'
 SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
 CREATE TEMP TABLE a2 AS SELECT public.dsa_staff_open('{"explanation":"Same article, second matter raised","affected_username":"dsa_affected"}') id;
 SELECT public.dsa_staff_triage((SELECT id FROM a2),'{"content_type":"article","content_id":"e4000000-0000-4000-8000-000000000001"}');
-SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"measure":"visibility_restricted","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Breaks the conduct rules","scope":"This article","duration_days":7}');
+SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"measure":"visibility_restricted","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Breaks the conduct rules","scope":"This article","duration_days":7}')$$),'reduced visibility cannot be chosen for an item Nolto can only hide completely');
+SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Breaks the conduct rules","scope":"This article","duration_days":7}');
 SET test.uid='e1000000-0000-4000-8000-000000000005'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000005","aal":"aal1"}';
 SELECT public.dsa_my_appeal((SELECT id FROM a2),'affected','Seven days is too long for this');
 SET test.uid='e1000000-0000-4000-8000-000000000002'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000002","aal":"aal1"}';
-SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"review_result":"partly_reversed","measure":"visibility_restricted","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Same as before in every respect","scope":"This article","duration_days":7}')$$),'a changed decision must change the measure, scope or duration');
-SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"review_result":"partly_reversed","measure":"visibility_restricted","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Three days is enough here","scope":"This article","duration_days":3}');
+SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"review_result":"partly_reversed","measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Same as before in every respect","scope":"This article","duration_days":7}')$$),'a changed decision must change the measure, scope or duration');
+SELECT public.dsa_staff_decide((SELECT id FROM a2),'{"review_result":"partly_reversed","measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The edited article repeats the insult","explanation":"Three days is enough here","scope":"This article","duration_days":3}');
 SELECT public.test_assert((SELECT implementation FROM public.dsa_decisions WHERE case_id=(SELECT id FROM a2) AND level=1)='superseded' AND (SELECT implementation FROM public.dsa_decisions WHERE case_id=(SELECT id FROM a2) AND level=2)='pending_manual','a review may change only the duration, and the unexecuted first decision is replaced');
 SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_apply_content((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM a2) AND level=1),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001')))$$)
   AND public.dsa_raises($$SELECT public.dsa_staff_implement((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM a2) AND level=1),'{"note":"Carrying out the old decision","confirm_unverified":true}')$$)
@@ -185,13 +200,79 @@ SELECT public.dsa_staff_triage((SELECT id FROM a3),'{"content_type":"article","c
 SELECT public.dsa_staff_decide((SELECT id FROM a3),'{"measure":"content_removed","basis":"law","basis_reference":"Criminal code, defamation","facts":"The article contains a defamatory passage","explanation":"Unlawful under the cited provision","scope":"This article","duration_indefinite":true}');
 SELECT public.dsa_staff_apply_content((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM a3)),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001')));
 CREATE TEMP TABLE a2x AS SELECT id FROM public.dsa_content_restrictions WHERE case_id=(SELECT id FROM a2);
-SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_end_restriction((SELECT id FROM a2x),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001')))$$),'a restriction is not lifted before its period ends');
+SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_staff_end_restriction((SELECT id FROM a2x),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001')))$$),'staff cannot lift a restriction before its period ends');
+SELECT public.test_assert((public.dsa_expire_restrictions()->>'lifted')='0' AND (SELECT lifted_at IS NULL FROM public.dsa_content_restrictions WHERE id=(SELECT id FROM a2x)),'the hourly routine lifts nothing early');
 UPDATE public.dsa_content_restrictions SET ends_at=now()-interval '1 minute' WHERE id=(SELECT id FROM a2x);
-SELECT public.test_assert((SELECT bool_or((q->>'restriction_ended')::boolean) FROM jsonb_array_elements(public.dsa_staff_queue()) q WHERE q->>'id'=(SELECT id::text FROM a2)),'an ended period brings the case back to the queue');
-CREATE TEMP TABLE o3 AS SELECT public.dsa_staff_end_restriction((SELECT id FROM a2x),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001'))) r;
-SELECT public.test_assert((SELECT r->>'outcome' FROM o3)='other_restriction_remains'
+SELECT public.test_assert((SELECT bool_or((q->>'restriction_ended')::boolean) FROM jsonb_array_elements(public.dsa_staff_queue()) q WHERE q->>'id'=(SELECT id::text FROM a2)),'an ended period is visible in the staff queue until it is lifted');
+SET test.uid=''; SET test.jwt='{}';
+CREATE TEMP TABLE o3 AS SELECT public.dsa_expire_restrictions() r;
+SELECT public.test_assert((SELECT r->>'lifted' FROM o3)='1' AND (SELECT lift_outcome='other_restriction_remains' AND lift_reason='period_ended' AND lifted_by IS NULL FROM public.dsa_content_restrictions WHERE id=(SELECT id FROM a2x))
   AND (SELECT moderation_status FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000001')='rejected'
-  AND (SELECT count(*) FROM public.dsa_outbox WHERE template='restriction_ended' AND case_id=(SELECT id FROM a2))=1,'lifting one restriction does not release content another case still hides, and the author is told so');
+  AND (SELECT count(*) FROM public.dsa_outbox WHERE template='restriction_ended' AND case_id=(SELECT id FROM a2))=1
+  AND (SELECT count(*) FROM public.dsa_events WHERE case_id=(SELECT id FROM a2) AND kind='restriction_ended' AND detail->>'automatic'='true')=1,'an ended hold is lifted automatically without releasing content another case still hides, with trail and notice');
+-- A post: hidden for two days, edited meanwhile, a review waiting for the restoration, then the period ends.
+INSERT INTO public.actors(id,user_id,preferred_username,status) SELECT 'e5000000-0000-4000-8000-000000000005','e1000000-0000-4000-8000-000000000005','dsa_affected','active'
+  WHERE NOT EXISTS (SELECT 1 FROM public.actors WHERE user_id='e1000000-0000-4000-8000-000000000005');
+INSERT INTO public.ap_objects(id,attributed_to,type,content) VALUES ('e6000000-0000-4000-8000-000000000001',(SELECT id FROM public.actors WHERE user_id='e1000000-0000-4000-8000-000000000005'),'Note','{"type":"Note","content":"A short post","to":["https://www.w3.org/ns/activitystreams#Public"]}');
+INSERT INTO public.post_replies(id,post_id,user_id,content) VALUES ('e7000000-0000-4000-8000-000000000001','e6000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','A short comment');
+SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
+CREATE TEMP TABLE p1 AS SELECT public.dsa_staff_open('{"explanation":"Post that breaks the conduct rules","affected_username":"dsa_affected"}') id;
+SELECT public.dsa_staff_triage((SELECT id FROM p1),'{"content_type":"post","content_id":"e6000000-0000-4000-8000-000000000001"}');
+SELECT public.dsa_staff_decide((SELECT id FROM p1),'{"measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The post insults a named person","explanation":"Breaks the conduct rules","scope":"This post","duration_days":2}');
+SELECT public.dsa_staff_apply_content((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM p1)),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.ap_objects WHERE id='e6000000-0000-4000-8000-000000000001')));
+SELECT public.test_assert((SELECT moderation_status FROM public.ap_objects WHERE id='e6000000-0000-4000-8000-000000000001')='rejected','a post is hidden by the confirmed action');
+UPDATE public.ap_objects SET content='{"type":"Note","content":"A short post, edited","to":["https://www.w3.org/ns/activitystreams#Public"]}' WHERE id='e6000000-0000-4000-8000-000000000001';
+SELECT public.test_assert((SELECT moderation_status FROM public.ap_objects WHERE id='e6000000-0000-4000-8000-000000000001')='rejected','an edited post stays hidden');
+SET test.uid='e1000000-0000-4000-8000-000000000005'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000005","aal":"aal1"}';
+SELECT public.dsa_my_appeal((SELECT id FROM p1),'affected','Two days is too much for this post');
+SET test.uid='e1000000-0000-4000-8000-000000000002'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000002","aal":"aal1"}';
+SELECT public.dsa_staff_decide((SELECT id FROM p1),'{"review_result":"reversed","measure":"none","facts":"The post is blunt but not an insult","explanation":"Within the rules after a second look"}');
+UPDATE public.dsa_content_restrictions SET ends_at=now()-interval '1 minute' WHERE case_id=(SELECT id FROM p1);
+SET test.uid=''; SET test.jwt='{}';
+CREATE TEMP TABLE o4 AS SELECT public.dsa_expire_restrictions() r;
+SELECT public.test_assert((SELECT moderation_status FROM public.ap_objects WHERE id='e6000000-0000-4000-8000-000000000001')='published'
+  AND (SELECT lift_outcome FROM public.dsa_content_restrictions WHERE case_id=(SELECT id FROM p1))='restored'
+  AND (SELECT implementation='implemented' AND implementation_proof='system' AND implementation_outcome='restored' FROM public.dsa_decisions WHERE case_id=(SELECT id FROM p1) AND level=2)
+  AND (SELECT count(*) FROM public.dsa_outbox WHERE decision_id=(SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM p1) AND level=2) AND template='implemented')=1
+  AND (SELECT count(*) FROM public.dsa_outbox WHERE case_id=(SELECT id FROM p1) AND template='restriction_ended')=0,'when the period ends the edited post is shown again and the waiting review is recorded as carried out, with one notice');
+-- A comment: hidden for two days, deleted by its author meanwhile; a later review has nothing left to carry out.
+SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
+CREATE TEMP TABLE c1 AS SELECT public.dsa_staff_open('{"explanation":"Comment that breaks the conduct rules","affected_username":"dsa_affected"}') id;
+SELECT public.dsa_staff_triage((SELECT id FROM c1),'{"content_type":"comment","content_id":"e7000000-0000-4000-8000-000000000001"}');
+SELECT public.dsa_staff_decide((SELECT id FROM c1),'{"measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The comment insults a named person","explanation":"Breaks the conduct rules","scope":"This comment","duration_days":2}');
+SELECT public.dsa_staff_apply_content((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM c1)),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.post_replies WHERE id='e7000000-0000-4000-8000-000000000001')));
+SELECT public.test_assert((SELECT moderation_status FROM public.post_replies WHERE id='e7000000-0000-4000-8000-000000000001')='rejected','a comment is hidden by the confirmed action');
+UPDATE public.post_replies SET deleted_at=now() WHERE id='e7000000-0000-4000-8000-000000000001';
+UPDATE public.dsa_content_restrictions SET ends_at=now()-interval '1 minute' WHERE case_id=(SELECT id FROM c1);
+SET test.uid=''; SET test.jwt='{}';
+CREATE TEMP TABLE o5 AS SELECT public.dsa_expire_restrictions() r;
+SELECT public.test_assert((SELECT lift_outcome FROM public.dsa_content_restrictions WHERE case_id=(SELECT id FROM c1))='content_deleted'
+  AND (SELECT moderation_status='rejected' AND deleted_at IS NOT NULL FROM public.post_replies WHERE id='e7000000-0000-4000-8000-000000000001'),'a deleted comment is not brought back when its hold ends');
+SET test.uid='e1000000-0000-4000-8000-000000000005'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000005","aal":"aal1"}';
+SELECT public.dsa_my_appeal((SELECT id FROM c1),'affected','The comment was a joke between friends');
+SET test.uid='e1000000-0000-4000-8000-000000000002'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000002","aal":"aal1"}';
+SELECT public.dsa_staff_decide((SELECT id FROM c1),'{"review_result":"reversed","measure":"none","facts":"The comment was banter","explanation":"Within the rules after a second look"}');
+SELECT public.test_assert((SELECT implementation FROM public.dsa_decisions WHERE case_id=(SELECT id FROM c1) AND level=2)='not_required','a review after the hold has ended leaves nothing waiting to be carried out');
+-- If lifting fails the hold stays, the queue shows it and the trail gets one entry a day.
+INSERT INTO public.articles(id,user_id,title,content,published) VALUES ('e4000000-0000-4000-8000-000000000002','e1000000-0000-4000-8000-000000000005','Second title','Second body',true);
+SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
+CREATE TEMP TABLE f1 AS SELECT public.dsa_staff_open('{"explanation":"Second article breaks the conduct rules","affected_username":"dsa_affected"}') id;
+SELECT public.dsa_staff_triage((SELECT id FROM f1),'{"content_type":"article","content_id":"e4000000-0000-4000-8000-000000000002"}');
+SELECT public.dsa_staff_decide((SELECT id FROM f1),'{"measure":"content_removed","basis":"rules","basis_reference":"Code of conduct","facts":"The article insults a named person","explanation":"Breaks the conduct rules","scope":"This article","duration_days":1}');
+SELECT public.dsa_staff_apply_content((SELECT id FROM public.dsa_decisions WHERE case_id=(SELECT id FROM f1)),jsonb_build_object('confirm',true,'revision',(SELECT moderation_revision FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000002')));
+UPDATE public.dsa_content_restrictions SET ends_at=now()-interval '1 minute' WHERE case_id=(SELECT id FROM f1);
+CREATE FUNCTION public.dsa_test_block() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id='e4000000-0000-4000-8000-000000000002' THEN RAISE EXCEPTION 'simulated failure'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER zz_dsa_test_block BEFORE UPDATE ON public.articles FOR EACH ROW EXECUTE FUNCTION public.dsa_test_block();
+CREATE TEMP TABLE o6 AS SELECT public.dsa_expire_restrictions() r;
+CREATE TEMP TABLE o7 AS SELECT public.dsa_expire_restrictions() r;
+SELECT public.test_assert((SELECT r->>'failed' FROM o6)='1' AND (SELECT lifted_at IS NULL FROM public.dsa_content_restrictions WHERE case_id=(SELECT id FROM f1))
+  AND (SELECT moderation_status FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000002')='rejected'
+  AND (SELECT count(*) FROM public.dsa_events WHERE case_id=(SELECT id FROM f1) AND kind='restriction_expiry_failed')=1
+  AND (SELECT bool_or((q->>'restriction_ended')::boolean) FROM jsonb_array_elements(public.dsa_staff_queue()) q WHERE q->>'id'=(SELECT id::text FROM f1)),'a failed automatic lifting keeps the content hidden, stays in the staff queue and is logged once');
+DROP TRIGGER zz_dsa_test_block ON public.articles;
+CREATE TEMP TABLE o8 AS SELECT public.dsa_expire_restrictions() r;
+SELECT public.test_assert((SELECT moderation_status FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000002')='published','the next run lifts it once the fault is gone');
+SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
 -- Where the database cannot check, the record says so.
 CREATE TEMP TABLE a4 AS SELECT public.dsa_staff_open('{"explanation":"Job advert with unlawful requirement","affected_username":"dsa_affected"}') id;
 SELECT public.dsa_staff_decide((SELECT id FROM a4),'{"measure":"content_removed","basis":"law","basis_reference":"Discrimination act","facts":"The advert excludes applicants by origin","explanation":"Unlawful under the cited provision","scope":"The job advert","duration_indefinite":true}');
@@ -244,7 +325,7 @@ SET test.role='anon'; SET ROLE anon;
 SELECT public.test_assert((public.dsa_public_transparency(greatest(extract(year FROM now())::integer,2026))->'by_source'->>'notice')='<5' AND public.dsa_public_transparency(greatest(extract(year FROM now())::integer,2026))->'by_category'='null'::jsonb,'public statistics hide small counts and categories');
 SELECT public.test_assert(public.dsa_raises($$SELECT public.dsa_transparency(now()-interval '1 year',now()+interval '1 day')$$),'visitors cannot read the staff statistics');
 RESET ROLE;
-SELECT public.test_assert((public.dsa_stats(now()-interval '1 day',now()+interval '1 day',false)->>'cases')='8' AND (public.dsa_stats(now()-interval '1 day',now()+interval '1 day',false)->'review_results'->>'reversed')='2'
+SELECT public.test_assert((public.dsa_stats(now()-interval '1 day',now()+interval '1 day',false)->>'cases')='11' AND (public.dsa_stats(now()-interval '1 day',now()+interval '1 day',false)->'review_results'->>'reversed')='4'
   AND public.dsa_stats(now()-interval '1 day',now()+interval '1 day',false)::text NOT LIKE '%example.invalid%','staff statistics count cases and review results without personal data');
 -- A suspended member still gets the mail about the own case.
 INSERT INTO public.user_bans(user_id,banned_by,reason,created_at) VALUES ('e1000000-0000-4000-8000-000000000005','e1000000-0000-4000-8000-000000000001','DSA test again',now()+interval '1 second');
@@ -264,7 +345,7 @@ SELECT public.test_assert((SELECT count(*) FROM public.dsa_cases WHERE erased_at
   AND (SELECT erased_at IS NULL FROM public.dsa_cases WHERE id=(SELECT id FROM a5)),'undecided cases, open reviews, measures not carried out and content still hidden are never erased, however old');
 SELECT public.test_assert((SELECT erased_at IS NOT NULL FROM public.dsa_cases WHERE id=(SELECT id FROM a1)) AND (SELECT erased_at IS NOT NULL FROM public.dsa_cases WHERE id=(SELECT id FROM a4))
   AND (SELECT count(*) FROM public.dsa_content_restrictions WHERE case_id=(SELECT id FROM a1))=0,'closed cases are erased together with their lifted restrictions');
-SELECT public.test_assert((SELECT reporter_user_id IS NULL AND affected_user_id IS NULL AND explanation IS NULL AND erased_at IS NOT NULL FROM public.dsa_cases WHERE id=(SELECT id FROM k))
+SELECT public.test_assert((SELECT reporter_user_id IS NULL AND affected_user_id IS NULL AND explanation IS NULL AND content_report_id IS NULL AND erased_at IS NOT NULL FROM public.dsa_cases WHERE id=(SELECT id FROM k))
   AND (SELECT bool_and(facts='') FROM public.dsa_decisions WHERE case_id=(SELECT id FROM k)) AND (SELECT bool_and(detail='{"erased":true}') FROM public.dsa_events WHERE case_id=(SELECT id FROM k))
   AND (SELECT count(*) FROM public.dsa_decisions WHERE case_id=(SELECT id FROM k))=3,'old cases lose their personal details and keep their outcome');
 ROLLBACK;

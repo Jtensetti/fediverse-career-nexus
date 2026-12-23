@@ -50,6 +50,20 @@
       "when": 1798058817940,
       "tag": "0006_dsa_rollout_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798059560062,
+      "tag": "0007_dsa_final_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798059598767,
+      "tag": "0008_dsa_erasure_drops_report_link",
+      "breakpoints": true
     }
   ]
 }
