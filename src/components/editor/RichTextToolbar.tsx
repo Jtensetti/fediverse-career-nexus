@@ -451,5 +451,3 @@ export function RichTextToolbar({
     </div>
   );
 }
-
-export default RichTextToolbar;

@@ -1,20 +1,4 @@
-import { hasRecordId } from "@/lib/records";
 import { supabase } from "@/lib/supabase";
-
-export interface AuthorFollow {
-  id: string;
-  follower_id: string;
-  author_id: string;
-  created_at: string;
-}
-
-export interface AuthorWithProfile {
-  id: string;
-  username: string | null;
-  fullname: string | null;
-  avatar_url: string | null;
-  headline: string | null;
-}
 
 export const followAuthor = async (authorId: string): Promise<boolean> => {
   const { data: { user } } = await supabase.auth.getUser();
@@ -80,36 +64,6 @@ export const getAuthorFollowerCount = async (authorId: string): Promise<number> 
     return 0;
   }
   return count || 0;
-};
-
-export const getFollowedAuthors = async (): Promise<AuthorWithProfile[]> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
-  const { data, error } = await supabase
-    .from('author_follows')
-    .select('author_id')
-    .eq('follower_id', user.id);
-
-  if (error || !data) {
-    console.error('Error getting followed authors:', error);
-    return [];
-  }
-
-  const authorIds = data.map(f => f.author_id);
-  if (authorIds.length === 0) return [];
-
-  const { data: profiles, error: profileError } = await supabase
-    .from('public_profiles')
-    .select('id, username, fullname, avatar_url, headline')
-    .in('id', authorIds);
-
-  if (profileError) {
-    console.error('Error getting author profiles:', profileError);
-    return [];
-  }
-
-  return (profiles || []).filter(hasRecordId);
 };
 
 export const canAccessFullArticle = async (articleAuthorId: string): Promise<boolean> => {

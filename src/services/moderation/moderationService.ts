@@ -1,6 +1,4 @@
-import { UserFacingError } from '@/lib/userFacingError';
 import { hasRecordId } from "@/lib/records";
-import { requestContentDeletion } from "@/services/privacy/deletionService";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
@@ -42,19 +40,6 @@ export interface UserBan {
   banned_by_user?: {
     username: string;
     fullname: string | null;
-  };
-}
-
-export interface Moderator {
-  id: string;
-  user_id: string;
-  role: "admin" | "moderator" | "user";
-  created_at: string;
-  user?: {
-    username: string;
-    fullname: string | null;
-    avatar_url: string | null;
-    email?: string;
   };
 }
 
@@ -160,49 +145,6 @@ export async function getFlaggedContent(
   } catch (error) {
     console.error("Error fetching flagged content:", error);
     return [];
-  }
-}
-
-// Update report status
-export async function updateReportStatus(
-  reportId: string,
-  status: "pending" | "reviewed" | "resolved" | "dismissed",
-  action?: string
-): Promise<boolean> {
-  try {
-    const { data: session } = await supabase.auth.getSession();
-    if (!session.session?.user) {
-      toast.error(tx("ui.moderationService.duMasteVaraInloggad"));
-      return false;
-    }
-
-    const { error } = await supabase
-      .from("content_reports")
-      .update({
-        status,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: session.session.user.id,
-      })
-      .eq("id", reportId);
-
-    if (error) throw error;
-
-    // Log the moderation action
-    if (action) {
-      await supabase.from("moderation_actions").insert({
-        type: action as "warn" | "silence" | "block",
-        moderator_id: session.session.user.id,
-        reason: `Report ${reportId} marked as ${status}`,
-        is_public: false,
-      });
-    }
-
-    toast.success(tx('reviewUI.reportStatusUpdated'));
-    return true;
-  } catch (error) {
-    console.error("Error updating report status:", error);
-    toast.error(tx("ui.moderationService.kundeInteUppdateraRapport"));
-    return false;
   }
 }
 
@@ -339,111 +281,6 @@ export async function getAllBans(): Promise<UserBan[]> {
   }
 }
 
-// Add moderator role
-export async function addModerator(userId: string): Promise<boolean> {
-  try {
-    const { error } = await supabase.from("user_roles").insert({
-      user_id: userId,
-      role: "moderator",
-    });
-
-    if (error) throw error;
-
-    toast.success(tx("ui.moderationService.moderatorsrollTillagd"));
-    return true;
-  } catch (error: any) {
-    console.error("Error adding moderator:", error);
-    if (error.code === "23505") {
-      toast.error(tx("ui.moderationService.anvandarenHarRedanDenna"));
-    } else {
-      toast.error(tx("ui.moderationService.kundeInteLaggaTill"));
-    }
-    return false;
-  }
-}
-
-// Remove moderator role
-export async function removeModerator(userId: string): Promise<boolean> {
-  try {
-    const { error } = await supabase
-      .from("user_roles")
-      .delete()
-      .eq("user_id", userId)
-      .eq("role", "moderator");
-
-    if (error) throw error;
-
-    toast.success(tx("ui.moderationService.moderatorsrollBorttagen"));
-    return true;
-  } catch (error) {
-    console.error("Error removing moderator:", error);
-    toast.error(tx("ui.moderationService.kundeInteTaBort"));
-    return false;
-  }
-}
-
-// Get moderators list
-export async function getModerators(): Promise<Moderator[]> {
-  try {
-    const { data, error } = await supabase
-      .from("user_roles")
-      .select("*")
-      .in("role", ["admin", "moderator"])
-      .order("role", { ascending: true });
-
-    if (error) throw error;
-    if (!data || data.length === 0) return [];
-
-    // Fetch user profiles from public_profiles view
-    const userIds = [...new Set(data.map(r => r.user_id))];
-    const { data: profiles } = await supabase
-      .from("public_profiles")
-      .select("id, username, fullname, avatar_url")
-      .in("id", userIds);
-
-    const profileMap = new Map((profiles || []).map(p => [p.id, p]));
-
-    return data.map(role => ({
-      ...role,
-      user: profileMap.get(role.user_id) || null
-    })) as unknown as Moderator[];
-  } catch (error) {
-    console.error("Error fetching moderators:", error);
-    return [];
-  }
-}
-
-// Delete flagged content
-export async function deleteFlaggedContent(
-  contentType: string,
-  contentId: string
-): Promise<boolean> {
-  try {
-    let error;
-
-    if (contentType === "post") {
-      await requestContentDeletion('post', contentId);
-    } else if (contentType === "article") {
-      await requestContentDeletion('article', contentId);
-    } else if (contentType === "job") {
-      ({ error } = await supabase.from("job_posts").delete().eq("id", contentId));
-    } else if (contentType === "event") {
-      ({ error } = await supabase.from("events").delete().eq("id", contentId));
-    } else {
-      throw new UserFacingError('runtimeErrors.unsupportedDeletion');
-    }
-
-    if (error) throw error;
-
-    toast.success(tx(['post', 'article'].includes(contentType) ? 'contentCare.deletionRequested' : 'reviewUI.contentDeleted'));
-    return true;
-  } catch (error) {
-    console.error("Error deleting content:", error);
-    toast.error(tx("ui.moderationService.kundeInteRaderaInnehall"));
-    return false;
-  }
-}
-
 // Get moderation statistics
 export async function getModerationStats(): Promise<ModerationStats> {
   try {
@@ -529,41 +366,5 @@ export async function searchUsers(query: string): Promise<{
   } catch (error) {
     console.error("Error searching users:", error);
     return [];
-  }
-}
-
-// Warn a user
-export async function warnUser(userId: string, reason: string): Promise<boolean> {
-  try {
-    const { data: session } = await supabase.auth.getSession();
-    if (!session.session?.user) {
-      toast.error(tx("ui.moderationService.duMasteVaraInloggad"));
-      return false;
-    }
-
-    const { error } = await supabase.from("moderation_actions").insert({
-      type: "warn",
-      target_user_id: userId,
-      moderator_id: session.session.user.id,
-      reason,
-      is_public: false,
-    });
-
-    if (error) throw error;
-
-    await supabase.from("notifications").insert({
-      type: "moderation_warning",
-      recipient_id: userId,
-      actor_id: session.session.user.id,
-      content: reason,
-      object_type: "warning",
-    });
-
-    toast.success(tx("ui.moderationService.varningSkickadTillAnvandare"));
-    return true;
-  } catch (error) {
-    console.error("Error warning user:", error);
-    toast.error(tx("ui.moderationService.kundeInteSkickaVarning"));
-    return false;
   }
 }

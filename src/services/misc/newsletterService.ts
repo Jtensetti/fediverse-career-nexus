@@ -1,4 +1,3 @@
-
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
@@ -82,26 +81,5 @@ export const checkNewsletterSubscription = async (email: string): Promise<boolea
   } catch (error) {
     console.error('Error checking newsletter subscription:', error);
     return false;
-  }
-};
-
-// Get all newsletter subscribers (admin only)
-export const getNewsletterSubscribers = async (): Promise<NewsletterSubscription[]> => {
-  try {
-    const { data, error } = await supabase
-      .from('newsletter_subscribers')
-      .select('*')
-      .is('unsubscribed_at', null)
-      .eq('confirmed', true);
-    
-    if (error) {
-      console.error('Error fetching newsletter subscribers:', error);
-      return [];
-    }
-    
-    return (data || []) as NewsletterSubscription[];
-  } catch (error) {
-    console.error('Error fetching newsletter subscribers:', error);
-    return [];
   }
 };

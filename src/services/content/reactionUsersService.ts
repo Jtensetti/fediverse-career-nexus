@@ -178,8 +178,3 @@ async function getArticleReactionUsers(articleId: string): Promise<ReactionUsers
     return { users: [], counts: {} as Record<ReactionKey, number>, total: 0 };
   }
 }
-
-// Convenience functions
-export const getPostReactionUsers = (postId: string) => getReactionUsers('post', postId);
-export const getReplyReactionUsers = (replyId: string) => getReactionUsers('reply', replyId);
-export const getArticleReactionUsersList = (articleId: string) => getReactionUsers('article', articleId);

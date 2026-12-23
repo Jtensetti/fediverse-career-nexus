@@ -30,5 +30,3 @@ export const logger = {
     console.error(...args);
   },
 };
-
-export default logger;

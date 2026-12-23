@@ -1,15 +1,7 @@
-
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
 import { tx } from "@/i18n/tx";
-export interface ArticleReaction {
-  id: string;
-  article_id: string;
-  user_id: string;
-  emoji: string;
-  created_at: string;
-}
 
 export interface ReactionCount {
   emoji: string;

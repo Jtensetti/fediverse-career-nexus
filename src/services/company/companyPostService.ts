@@ -1,7 +1,5 @@
-import { userFacingErrorMessage } from '@/lib/userFacingError';
 import { notifyPublication } from '@/services/moderation/publicationStatus';
 import type { UploadedPostImage } from "@/lib/imageDraft";
-import { requestContentDeletion } from "@/services/privacy/deletionService";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import type { FederatedPost } from "@/services/federation/federationService";
@@ -192,33 +190,4 @@ export async function getCompanyPosts(companyId: string, limit = 20, offset = 0)
       actor_avatar: company?.logo_url,
     } as FederatedPost;
   });
-}
-
-/**
- * Delete a company post
- */
-export async function deleteCompanyPost(postId: string, companyId: string): Promise<boolean> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    toast.error(tx("ui.companyPostService.youMustBeLogged2"));
-    return false;
-  }
-
-  // Verify user has permission
-  const { data: role } = await supabase
-    .from('company_roles')
-    .select('role')
-    .eq('company_id', companyId)
-    .eq('user_id', user.id)
-    .single();
-
-  if (!role || !['owner', 'admin'].includes(role.role)) {
-    toast.error(tx("ui.companyPostService.youDonTHave2"));
-    return false;
-  }
-
-  try { await requestContentDeletion('post', postId); }
-  catch (error) { toast.error(userFacingErrorMessage(error, 'ui.moderationService.kundeInteRaderaInnehall')); return false; }
-  toast.success(tx("ui.companyPostService.inlaggetArDoltOch"));
-  return true;
 }

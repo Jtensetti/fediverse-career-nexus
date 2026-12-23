@@ -94,33 +94,6 @@ export const searchFreelancers = async (
 };
 
 /**
- * Get unique skills from all freelancers for autocomplete
- */
-export const getFreelancerSkills = async (): Promise<string[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("public_profiles")
-      .select("freelancer_skills")
-      .eq("is_freelancer", true)
-      .not("freelancer_skills", "is", null);
-
-    if (error) {
-      console.error("Error fetching freelancer skills:", error);
-      return [];
-    }
-
-    // Flatten and dedupe skills
-    const allSkills = (data || []).flatMap(p => p.freelancer_skills || []);
-    const uniqueSkills = [...new Set(allSkills)].sort();
-    
-    return uniqueSkills;
-  } catch (error) {
-    console.error("Error fetching freelancer skills:", error);
-    return [];
-  }
-};
-
-/**
  * Get available locations from freelancers
  */
 export const getFreelancerLocations = async (): Promise<string[]> => {

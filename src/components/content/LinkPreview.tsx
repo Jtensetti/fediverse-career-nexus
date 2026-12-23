@@ -266,4 +266,3 @@ export const LinkPreview = memo(function LinkPreview({ url, onRemove, className,
 });
 
 export { extractUrls } from "@/lib/linkify";
-export default LinkPreview;

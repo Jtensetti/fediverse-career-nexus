@@ -138,38 +138,6 @@ export async function getCompanies(limit = 20, offset = 0): Promise<Company[]> {
   return data || [];
 }
 
-// Get distinct industries for filter dropdown
-export async function getCompanyIndustries(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('companies')
-    .select('industry')
-    .eq('is_active', true)
-    .not('industry', 'is', null);
-
-  if (error) {
-    console.error('Error fetching industries:', error);
-    return [];
-  }
-
-  const industries = [...new Set(data?.map(c => c.industry).filter(Boolean) as string[])];
-  return industries.sort();
-}
-
-// Deactivate company (soft delete)
-export async function deactivateCompany(id: string): Promise<boolean> {
-  const { error } = await supabase
-    .from('companies')
-    .update({ is_active: false, updated_at: new Date().toISOString() })
-    .eq('id', id);
-
-  if (error) {
-    console.error('Error deactivating company:', error);
-    return false;
-  }
-
-  return true;
-}
-
 // Generate a URL-safe slug from company name
 export function generateSlug(name: string): string {
   return name

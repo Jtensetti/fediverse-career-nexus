@@ -37,8 +37,6 @@ export interface FederatedPost {
   };
 }
 
-export type FeedType = "following" | "local" | "federated";
-
 export const getFederatedFeed = async (
   limit: number = 20,
   offset: number = 0,
@@ -180,31 +178,6 @@ export const getFederatedFeed = async (
 
     return federatedPosts;
   } catch (error) {
-    throw error;
-  }
-};
-
-export const federateActivity = async (activity: any) => {
-  try {
-
-    const { data, error } = await supabase
-      .from("ap_objects")
-      .insert({
-        type: activity.type,
-        content: activity,
-        attributed_to: activity.attributed_to || activity.actor?.id,
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error storing federated activity:", error);
-      throw error;
-    }
-
-    return data;
-  } catch (error) {
-    console.error("Error federating activity:", error);
     throw error;
   }
 };

@@ -13,8 +13,6 @@ export interface SectionVisibilityMap {
   [section: string]: SectionVisibility;
 }
 
-const DEFAULT_VISIBILITY: SectionVisibility = 'everyone';
-
 export async function getSectionVisibility(userId: string): Promise<SectionVisibilityMap> {
   const { data, error } = await supabase
     .from('profile_section_visibility')
@@ -71,23 +69,4 @@ export async function updateSectionVisibility(
     return false;
   }
   return true;
-}
-
-export function canViewSection(
-  sectionVisibility: SectionVisibility | undefined,
-  isAuthenticated: boolean,
-  isConnected: boolean
-): boolean {
-  const visibility = sectionVisibility || DEFAULT_VISIBILITY;
-  
-  switch (visibility) {
-    case 'everyone':
-      return true;
-    case 'logged_in':
-      return isAuthenticated;
-    case 'connections':
-      return isConnected;
-    default:
-      return true;
-  }
 }

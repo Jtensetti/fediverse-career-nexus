@@ -105,5 +105,3 @@ export function ShareProfileCard({ username, displayName }: ShareProfileCardProp
     </Card>
   );
 }
-
-export default ShareProfileCard;

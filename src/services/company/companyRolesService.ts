@@ -43,12 +43,6 @@ export function canEditWithRole(role: CompanyRoleEnum | null): boolean {
   return role === 'owner' || role === 'admin' || role === 'editor';
 }
 
-// Check if current user can edit company content (owner, admin, or editor)
-export async function canEditCompanyContent(companyId: string): Promise<boolean> {
-  const role = await getUserCompanyRole(companyId);
-  return role === 'owner' || role === 'admin' || role === 'editor';
-}
-
 // Get all roles for a company with profile data (admins only)
 export interface CompanyRoleWithProfile extends CompanyRole {
   profile?: {
@@ -110,26 +104,6 @@ export async function addCompanyRole(
   }
 
   return data;
-}
-
-// Update a role (owners only)
-export async function updateCompanyRole(
-  companyId: string,
-  userId: string,
-  newRole: CompanyRoleEnum
-): Promise<boolean> {
-  const { error } = await supabase
-    .from('company_roles')
-    .update({ role: newRole })
-    .eq('company_id', companyId)
-    .eq('user_id', userId);
-
-  if (error) {
-    console.error('Error updating company role:', error);
-    throw new Error(error.message || 'Failed to update role');
-  }
-
-  return true;
 }
 
 // Remove a role (owners only)

@@ -53,24 +53,3 @@ export const REACTION_EMOJIS: Record<ReactionKey, string> = {
   empathy: '🤗',
   insightful: '💡',
 };
-
-// Legacy emoji to reaction key mapping (for backfill/migration)
-export const EMOJI_TO_REACTION: Record<string, ReactionKey> = {
-  '❤️': 'love',
-  '🎉': 'celebrate',
-  '👍': 'support',
-  '✌️': 'support',
-  '🤗': 'empathy',
-  '😮': 'insightful',
-  '💡': 'insightful',
-};
-
-// Get reaction key from emoji (with fallback)
-export function getReactionKeyFromEmoji(emoji: string): ReactionKey {
-  return EMOJI_TO_REACTION[emoji] || 'love';
-}
-
-// Get icon config for stacked display
-export function getReactionIcon(reaction: ReactionKey): ReactionConfigItem {
-  return REACTION_CONFIG[reaction] || REACTION_CONFIG.love;
-}

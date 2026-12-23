@@ -80,31 +80,6 @@ export async function getReferralStats(): Promise<{
   return stats;
 }
 
-export async function getUserReferrals(): Promise<Referral[]> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
-  const { data, error } = await supabase
-    .from("referrals")
-    .select("*")
-    .eq("referrer_id", user.id)
-    .not("referred_user_id", "is", null) // Only show actual referrals
-    .order("created_at", { ascending: false });
-
-  if (error) return [];
-  return (data as Referral[]) || [];
-}
-
-export async function validateReferralCode(code: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("referrals")
-    .select("id")
-    .eq("referral_code", code.toUpperCase())
-    .single();
-
-  return !error && !!data;
-}
-
 /**
  * Process a referral code after a new user signs up.
  * Finds the referral record and updates it with the new user's ID.

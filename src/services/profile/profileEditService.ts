@@ -1,4 +1,3 @@
-import { UserFacingError } from '@/lib/userFacingError';
 import { publicMediaUrl } from "@/lib/media";
 
 import { supabase } from "@/lib/supabase";
@@ -140,41 +139,5 @@ export const uploadProfileAvatar = async (file: File): Promise<string | null> =>
     console.error("Error uploading avatar:", error);
     toast.error(tx("ui.profileEditService.kundeInteLaddaUpp"));
     return null;
-  }
-};
-
-export const updateProfile = async (profileData: any) => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      console.error('No user found in updateProfile');
-      toast.error(tx("ui.profileEditService.duMasteVaraInloggad"));
-      throw new UserFacingError('toasts.loginRequiredProfile');
-    }
-
-    // Make sure we're updating the right fields
-    const updateData = {
-      ...profileData,
-      updated_at: new Date().toISOString()
-    };
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .update(updateData)
-      .eq('id', user.id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Profile update error:', error);
-      toast.error(tx('ui.profileEditService.kundeInteUppdateraProfil'));
-      throw error;
-    }
-
-    return data;
-  } catch (error) {
-    console.error('Error updating profile:', error);
-    throw error;
   }
 };

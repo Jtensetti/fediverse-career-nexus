@@ -182,5 +182,3 @@ export function EnhancedCommentReactions({ replyId, className, initialReactions 
     </Popover>
   );
 }
-
-export default EnhancedCommentReactions;

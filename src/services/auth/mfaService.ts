@@ -34,22 +34,6 @@ export const getMFAFactors = async (): Promise<MFAFactor[]> => {
 };
 
 /**
- * Check if the user has MFA enabled (has a verified TOTP factor)
- */
-export const isMFAEnabled = async (): Promise<boolean> => {
-  const factors = await getMFAFactors();
-  return factors.some(factor => factor.status === 'verified');
-};
-
-/**
- * Get the verified TOTP factor if exists
- */
-export const getVerifiedFactor = async (): Promise<MFAFactor | null> => {
-  const factors = await getMFAFactors();
-  return factors.find(factor => factor.status === 'verified') || null;
-};
-
-/**
  * Clean up all unverified factors for the current user
  * This ensures fresh enrollment attempts don't fail due to stale factors
  */
@@ -186,22 +170,6 @@ export const unenrollFactor = async (factorId: string): Promise<boolean> => {
   }
   
   return true;
-};
-
-/**
- * Check current AAL level
- */
-export const getAALevel = async (): Promise<'aal1' | 'aal2' | null> => {
-  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  
-  if (error) {
-    console.error('Error getting AAL:', error);
-    return null;
-  }
-  
-  if (data.currentLevel === 'aal1') return 'aal1';
-  if (data.currentLevel === 'aal2') return 'aal2';
-  return null;
 };
 
 /**

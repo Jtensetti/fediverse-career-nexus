@@ -61,14 +61,6 @@ export interface ConversationParticipant {
   };
 }
 
-export type DirectMessage = Message;
-
-export interface MessageContent {
-  content: string;
-  isEncrypted: boolean;
-  encryptedContent?: string;
-}
-
 export interface ConversationWithMessages {
   conversation: Conversation;
   messages: Message[];
@@ -258,30 +250,6 @@ async function readPrivateMessage(message: Message): Promise<Message> {
   return { ...message, content };
 }
 
-export async function getMessages(partnerId: string): Promise<Message[]> {
-  return (await getMessagePage(partnerId)).messages;
-}
-
-/**
- * Check if two users are connected
- */
-export async function areUsersConnected(userId1: string, userId2: string): Promise<boolean> {
-  try {
-    const { data, error } = await supabase
-      .rpc('are_users_connected', { user1: userId1, user2: userId2 });
-
-    if (error) {
-      console.error('Error checking connection status:', error);
-      return false;
-    }
-
-    return data === true;
-  } catch (error) {
-    console.error('Error in areUsersConnected:', error);
-    return false;
-  }
-}
-
 /**
  * Encrypt and send a local message to both participants.
  */
@@ -292,27 +260,6 @@ export async function sendMessage(recipientId: string, content: string, jobConve
   });
   if (error || data?.error || !data?.message) throw new UserFacingError('ui.messageConversation.kundeInteSkickaMeddelande');
   return readPrivateMessage(data.message);
-}
-
-/**
- * Mark messages as read
- */
-export async function markMessagesAsRead(partnerId: string): Promise<void> {
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return;
-
-    const userId = sessionData.session.user.id;
-
-    await supabase
-      .from('messages')
-      .update({ read_at: new Date().toISOString() })
-      .eq('sender_id', partnerId)
-      .eq('recipient_id', userId)
-      .is('read_at', null);
-  } catch (error) {
-    console.error('Error marking messages as read:', error);
-  }
 }
 
 /**
@@ -395,45 +342,6 @@ export function subscribeToMessages(
 }
 
 /**
- * Get unread message count
- */
-export async function getUnreadMessageCount(): Promise<number> {
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return 0;
-
-    const userId = sessionData.session.user.id;
-
-    const { count, error } = await supabase
-      .from('messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('recipient_id', userId)
-      .is('read_at', null);
-
-    if (error) {
-      console.error('Error getting unread count:', error);
-      return 0;
-    }
-
-    return count || 0;
-  } catch (error) {
-    console.error('Error in getUnreadMessageCount:', error);
-    return 0;
-  }
-}
-
-// Legacy function exports for backward compatibility
-export const createConversation = async (participantId: string): Promise<Conversation | null> => {
-  return getConversation(participantId);
-};
-
-export const getConversationMessages = getMessages;
-
-export const sendMessageToConversation = async (conversationId: string, content: string): Promise<Message | null> => {
-  return sendMessage(conversationId, content);
-};
-
-/**
  * Get conversation with all messages - for use by MessageConversation page
  */
 export async function getConversationWithMessages(partnerId: string): Promise<ConversationWithMessages | null> {
@@ -450,17 +358,6 @@ export async function getConversationWithMessages(partnerId: string): Promise<Co
   } catch (error) {
     if (error instanceof UserFacingError) throw error;
     throw new UserFacingError('ui.messageService.kundeInteLaddaKonversationer');
-  }
-}
-
-/**
- * Unsubscribe from message channel
- */
-export function unsubscribeFromMessages(channelId: string): void {
-  const fullChannelId = `messages:${channelId}`;
-  if (activeSubscriptions[fullChannelId]) {
-    supabase.removeChannel(activeSubscriptions[fullChannelId]);
-    delete activeSubscriptions[fullChannelId];
   }
 }
 

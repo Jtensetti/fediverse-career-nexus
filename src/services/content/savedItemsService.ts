@@ -88,16 +88,3 @@ export async function getSavedItems(itemType?: SavedItemType): Promise<SavedItem
   if (error) return [];
   return (data as SavedItem[]) || [];
 }
-
-export async function getSavedItemCount(): Promise<number> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return 0;
-
-  const { count, error } = await supabase
-    .from("saved_items")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
-
-  if (error) return 0;
-  return count || 0;
-}

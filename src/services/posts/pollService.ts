@@ -2,17 +2,6 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
 import { tx } from "@/i18n/tx";
-export interface PollOption {
-  name: string;
-  voteCount?: number;
-}
-
-export interface PollData {
-  question: string;
-  options: PollOption[];
-  endTime: string;
-  multipleChoice: boolean;
-}
 
 export interface PollResults {
   options: { index: number; name: string; voteCount: number }[];

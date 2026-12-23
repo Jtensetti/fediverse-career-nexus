@@ -228,20 +228,3 @@ export async function removeEmployee(employeeId: string): Promise<boolean> {
 
   return true;
 }
-
-/**
- * End own employment (set end_date).
- */
-export async function endEmployment(employeeId: string): Promise<boolean> {
-  const { error } = await supabase
-    .from("company_employees")
-    .update({ end_date: new Date().toISOString().split("T")[0] })
-    .eq("id", employeeId);
-
-  if (error) {
-    console.error("Error ending employment:", error);
-    throw new Error(error.message || "Failed to end employment");
-  }
-
-  return true;
-}

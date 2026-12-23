@@ -165,5 +165,3 @@ function ProfileHoverCardContent({ profile }: ProfileHoverCardContentProps) {
     </div>
   );
 }
-
-export default ProfileHoverCard;

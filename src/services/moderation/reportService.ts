@@ -1,20 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
 export type ContentType = "post" | "article" | "job" | "user" | "event";
-export type ReportStatus = "pending" | "reviewed" | "resolved" | "dismissed";
-
-export interface ContentReport {
-  id: string;
-  reporter_id: string;
-  content_type: ContentType;
-  content_id: string;
-  reason: string;
-  details?: string;
-  status: ReportStatus;
-  created_at: string;
-  reviewed_at?: string;
-  reviewed_by?: string;
-}
 
 export async function submitReport(
   contentType: ContentType,
@@ -36,20 +22,6 @@ export async function submitReport(
     });
 
   return !error;
-}
-
-export async function getUserReports(): Promise<ContentReport[]> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
-  const { data, error } = await supabase
-    .from("content_reports")
-    .select("*")
-    .eq("reporter_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) return [];
-  return (data as ContentReport[]) || [];
 }
 
 export async function getPendingReportsCount(): Promise<number> {

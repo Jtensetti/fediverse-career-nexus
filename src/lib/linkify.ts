@@ -2,7 +2,6 @@ import DOMPurify from 'dompurify';
 
 const URL_REGEX = /https?:\/\/[^\s<>\[\]"'`]+/gi;
 const MENTION_REGEX = /@([a-zA-Z0-9_]+)(?:@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))?/g;
-const HASHTAG_REGEX = /#([a-zA-Z0-9_]+)/g;
 const INLINE_TAGS = ['a', 'strong', 'em', 'b', 'i', 'code', 'br'];
 const BLOCK_TAGS = [...INLINE_TAGS, 'p', 'pre', 'blockquote', 'ul', 'ol', 'li'];
 const TOKEN = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|https?:\/\/[^\s<>\[\]"'`]+|(?<![\w@])@([a-zA-Z0-9_]+)(?:@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))?|(?<![\w&])#([\p{L}\p{N}_]+)/gu;
@@ -117,22 +116,6 @@ export function extractMentionsWithInstances(text: string): ParsedMention[] {
     seen.add(m.full);
     return true;
   });
-}
-
-/**
- * Extracts all #hashtags from text content
- * Returns array of hashtags (without the # symbol)
- */
-export function extractHashtags(text: string): string[] {
-  // Remove HTML tags first for cleaner extraction
-  const plainText = text.replace(/<[^>]+>/g, ' ');
-  const matches = [...plainText.matchAll(HASHTAG_REGEX)];
-  
-  if (!matches.length) return [];
-
-  // Return unique hashtags (first capture group)
-  const hashtags = matches.map(m => m[1].toLowerCase());
-  return [...new Set(hashtags)];
 }
 
 /**

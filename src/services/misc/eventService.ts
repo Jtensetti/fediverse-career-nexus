@@ -1,4 +1,3 @@
-
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import i18n from "@/i18n";
@@ -298,23 +297,6 @@ export async function createRSVP(eventId: string, status: 'attending' | 'maybe' 
     console.error('Error creating RSVP:', error);
     toast.error(i18n.t('toasts.rsvpFailed'));
     return null;
-  }
-}
-
-export async function getEventRSVPs(eventId: string): Promise<EventRSVP[]> {
-  try {
-    const { data, error } = await supabase
-      .from('event_rsvps')
-      .select('*')
-      .eq('event_id', eventId);
-
-    if (error) throw error;
-
-    return data as EventRSVP[];
-  } catch (error) {
-    console.error('Error fetching RSVPs:', error);
-    toast.error(i18n.t('toasts.rsvpFailed'));
-    return [];
   }
 }
 

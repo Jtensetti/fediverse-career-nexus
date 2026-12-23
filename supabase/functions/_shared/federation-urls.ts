@@ -84,10 +84,6 @@ export function buildActivityId(): string {
   return `${getFederationBaseUrl()}/functions/v1/activities/${crypto.randomUUID()}`;
 }
 
-export function buildObjectId(): string {
-  return `${getFederationBaseUrl()}/functions/v1/objects/${crypto.randomUUID()}`;
-}
-
 /** Public-facing profile page URL (HTML). */
 export function buildProfilePageUrl(username: string): string {
   return `${getFederationBaseUrl()}/profile/${username}`;

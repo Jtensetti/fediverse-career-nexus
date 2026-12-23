@@ -132,35 +132,6 @@ export const createJobPost = async (
   }
 };
 
-export const getJobPosts = async (options?: {
-  limit?: number;
-  page?: number;
-  activeOnly?: boolean;
-  userId?: string | null;
-}): Promise<JobPost[]> => {
-  const { limit = 20, page = 1, activeOnly = true, userId } = options || {};
-  const offset = (page - 1) * limit;
-
-    let query = supabase
-      .from('job_posts')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
-
-    if (activeOnly) {
-      query = query.eq('is_active', true);
-    }
-
-    if (userId) {
-      query = query.eq('user_id', userId);
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
-    return (data || []).map(enrichJobPost);
-};
-
 // Alias for backward compatibility
 export const getPublishedJobPosts = async (filters?: JobPostFilter): Promise<JobPost[]> => {
     let query = supabase
@@ -301,24 +272,6 @@ export const getJobsByCompanyId = async (companyId: string): Promise<JobPost[]> 
     return (data || []).map(enrichJobPost);
   } catch (error) {
     console.error('Error fetching company jobs:', error);
-    return [];
-  }
-};
-
-export const searchJobPosts = async (query: string): Promise<JobPost[]> => {
-  try {
-    const { data, error } = await supabase
-      .from('job_posts')
-      .select('*')
-      .eq('is_active', true)
-      .or(`title.ilike.%${query}%,company.ilike.%${query}%,description.ilike.%${query}%`)
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (error) throw error;
-    return (data || []).map(enrichJobPost);
-  } catch (error) {
-    console.error('Error searching job posts:', error);
     return [];
   }
 };

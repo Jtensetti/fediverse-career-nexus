@@ -352,50 +352,6 @@ export const rejectConnectionRequest = async (connectionId: string): Promise<boo
   }
 };
 
-export const removeConnection = async (connectionId: string): Promise<boolean> => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return false;
-
-    // Get the other user before deleting
-    const { data: connection } = await supabase
-      .from("user_connections")
-      .select("user_id, connected_user_id")
-      .eq("id", connectionId)
-      .single();
-
-    const { error } = await supabase
-      .from("user_connections")
-      .delete()
-      .or(`and(user_id.eq.${user.id},id.eq.${connectionId}),and(connected_user_id.eq.${user.id},id.eq.${connectionId})`);
-
-    if (error) throw error;
-
-    // Remove mutual follows where source is 'connection' (preserves manual follows)
-    if (connection) {
-      const otherId = connection.user_id === user.id
-        ? connection.connected_user_id
-        : connection.user_id;
-
-      await supabase
-        .from('author_follows')
-        .delete()
-        .eq('source', 'connection')
-        .or(
-          `and(follower_id.eq.${user.id},author_id.eq.${otherId}),` +
-          `and(follower_id.eq.${otherId},author_id.eq.${user.id})`
-        );
-    }
-
-    toast.success(i18n.t("toasts.connectionRemoved"));
-    return true;
-  } catch (error) {
-    console.error("Error removing connection:", error);
-    toast.error(i18n.t("toasts.failedRemove"));
-    return false;
-  }
-};
-
 export interface PendingConnectionRequest {
   id: string;
   username: string;
@@ -540,28 +496,6 @@ export const getConnectionRelationship = async (
   } catch (error) {
     console.error("Error fetching connection relationship:", error);
     return { status: "none" };
-  }
-};
-
-// Get connection degree between current user and another user
-export const getConnectionDegree = async (targetUserId: string): Promise<ConnectionDegree> => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
-    if (user.id === targetUserId) return 0 as ConnectionDegree;
-
-    const { data, error } = await supabase
-      .rpc('get_connection_degree', {
-        source_user_id: user.id,
-        target_user_id: targetUserId
-      });
-
-    if (error) throw error;
-
-    return (data <= 3 ? data as ConnectionDegree : null);
-  } catch (error) {
-    console.error('Error getting connection degree:', error);
-    return null;
   }
 };
 

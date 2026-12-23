@@ -1,7 +1,5 @@
 import { encryptValue, encryptRetainedFile } from './encryption.ts';
 import { serviceClient } from './local-actor.ts';
-
-export const RETENTION_DAYS = 30;
 export const RETENTION_BUCKET = 'retained-deletions';
 export const mediaBuckets = new Set(['avatars', 'posts', 'articles', 'article-covers', 'article-images', 'company-assets']);
 

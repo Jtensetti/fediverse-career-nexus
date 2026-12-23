@@ -54,23 +54,6 @@ function normalizePack(pack: import('@/integrations/supabase/types').Tables<'sta
   };
 }
 
-// Get all featured starter packs
-export async function getFeaturedStarterPacks(): Promise<StarterPack[]> {
-  try {
-    const { data, error } = await supabase
-      .from('starter_packs')
-      .select('*')
-      .eq('is_featured', true)
-      .order('follower_count', { ascending: false });
-
-    if (error) throw error;
-    return (data || []).map(normalizePack);
-  } catch (error) {
-    console.error('Error fetching featured starter packs:', error);
-    return [];
-  }
-}
-
 // Get all starter packs with optional filters
 export async function getStarterPacks(options: {
   category?: string;
@@ -252,25 +235,6 @@ export async function unfollowStarterPack(packId: string): Promise<boolean> {
   }
 }
 
-// Get packs the current user has followed
-export async function getUserFollowedPacks(): Promise<string[]> {
-  try {
-    const { data: session } = await supabase.auth.getSession();
-    if (!session.session?.user) return [];
-
-    const { data, error } = await supabase
-      .from('user_followed_packs')
-      .select('pack_id')
-      .eq('user_id', session.session.user.id);
-
-    if (error) throw error;
-    return (data || []).map(d => d.pack_id);
-  } catch (error) {
-    console.error('Error fetching followed packs:', error);
-    return [];
-  }
-}
-
 // Create a new starter pack
 export async function createStarterPack(data: {
   name: string;
@@ -306,50 +270,6 @@ export async function createStarterPack(data: {
       toast.error(tx("ui.starterPackService.failedToCreatePack"));
     }
     return null;
-  }
-}
-
-// Add a member to a starter pack
-export async function addPackMember(packId: string, userId: string): Promise<boolean> {
-  try {
-    const { data: session } = await supabase.auth.getSession();
-    
-    const { error } = await supabase
-      .from('starter_pack_members')
-      .insert({
-        pack_id: packId,
-        user_id: userId,
-        added_by: session.session?.user?.id
-      });
-
-    if (error) throw error;
-    return true;
-  } catch (error: any) {
-    console.error('Error adding pack member:', error);
-    if (error.message?.includes('duplicate')) {
-      toast.error(tx("ui.starterPackService.userIsAlreadyIn"));
-    } else {
-      toast.error(tx("ui.starterPackService.failedToAddMember"));
-    }
-    return false;
-  }
-}
-
-// Remove a member from a starter pack
-export async function removePackMember(packId: string, userId: string): Promise<boolean> {
-  try {
-    const { error } = await supabase
-      .from('starter_pack_members')
-      .delete()
-      .eq('pack_id', packId)
-      .eq('user_id', userId);
-
-    if (error) throw error;
-    return true;
-  } catch (error) {
-    console.error('Error removing pack member:', error);
-    toast.error(tx("ui.starterPackService.kundeInteTaBort"));
-    return false;
   }
 }
 

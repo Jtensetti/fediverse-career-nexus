@@ -258,48 +258,6 @@ export const getUserArticles = async (): Promise<Article[]> => {
     return (data || []).map(normalizeArticle);
 };
 
-// Get user's draft articles
-export const getUserDraftArticles = async (): Promise<Article[]> => {
-  try {
-    // Get articles where user is an author (either primary or collaborator)
-    const { data: authoredArticles, error: authorError } = await supabase
-      .from('article_authors')
-      .select(`
-        article_id
-      `)
-      .eq('user_id', (await supabase.auth.getUser()).data.user?.id || '')
-      .eq('can_edit', true);
-    
-    if (authorError) {
-      console.error('Error fetching authored articles:', authorError);
-      return [];
-    }
-    
-    if (!authoredArticles || authoredArticles.length === 0) {
-      return [];
-    }
-    
-    // Get the full article data filtered to drafts only
-    const articleIds = authoredArticles.map(article => article.article_id);
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .in('id', articleIds)
-      .eq('published', false)
-      .order('updated_at', { ascending: false });
-    
-    if (error) {
-      console.error('Error fetching user draft articles:', error);
-      return [];
-    }
-    
-    return (data || []).map(normalizeArticle);
-  } catch (error) {
-    console.error('Error fetching user draft articles:', error);
-    return [];
-  }
-};
-
 // Delete an article
 export const deleteArticle = async (id: string): Promise<boolean> => {
   try {
@@ -402,28 +360,6 @@ export const removeCoAuthor = async (articleId: string, userId: string): Promise
   } catch (error) {
     console.error('Error removing co-author:', error);
     toast.error(i18n.t('toasts.coAuthorRemoveFailed'));
-    return false;
-  }
-};
-
-// Update author permissions
-export const updateAuthorPermissions = async (authorId: string, canEdit: boolean): Promise<boolean> => {
-  try {
-    const { error } = await supabase
-      .from('article_authors')
-      .update({ can_edit: canEdit })
-      .eq('id', authorId);
-    
-    if (error) {
-      toast.error(i18n.t('toasts.authorPermissionsFailed'));
-      return false;
-    }
-    
-    toast.success(i18n.t('toasts.authorPermissionsUpdated'));
-    return true;
-  } catch (error) {
-    console.error('Error updating author permissions:', error);
-    toast.error(i18n.t('toasts.authorPermissionsFailed'));
     return false;
   }
 };

@@ -257,5 +257,3 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, TipTapEditorProps>(fu
     />
   );
 });
-
-export default TipTapEditor;

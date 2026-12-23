@@ -228,7 +228,6 @@ export async function toggleReaction(
 // Convenience functions for posts, replies, and messages
 export const getPostReactions = (postId: string) => getReactions('post', postId);
 export const getReplyReactions = (replyId: string) => getReactions('reply', replyId);
-export const getMessageReactions = (messageId: string) => getReactions('message', messageId);
 export const togglePostReaction = (postId: string, reaction: ReactionKey) =>
   toggleReaction('post', postId, reaction);
 export const toggleReplyReaction = (replyId: string, reaction: ReactionKey) =>

@@ -126,5 +126,3 @@ export const ProfileStats = ({ userId }: ProfileStatsProps) => {
     </div>
   );
 };
-
-export default ProfileStats;
