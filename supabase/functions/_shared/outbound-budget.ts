@@ -19,6 +19,12 @@ export async function outboundBudget(db: BudgetStore, endpoint: string, caller: 
   }
 }
 
+/**
+ * The address a request came from, as reported by infrastructure rather than by the caller. Hosted Supabase
+ * sits behind Cloudflare, which overwrites cf-connecting-ip; elsewhere a caller could send that header itself.
+ * In x-forwarded-for only the last address counts: a caller writes the first ones, each proxy appends its peer.
+ */
 export function requestAddress(req: Request): string {
-  return (req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown').slice(0, 128);
+  const hosted = Deno.env.get('SUPABASE_URL')?.endsWith('.supabase.co');
+  return (hosted && req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown').slice(0, 128);
 }

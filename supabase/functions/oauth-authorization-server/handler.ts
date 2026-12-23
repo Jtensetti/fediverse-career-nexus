@@ -1,8 +1,9 @@
+import { requestAddress } from '../_shared/outbound-budget.ts';
 import { serviceClient } from '../_shared/local-actor.ts';
 import { functionPath, getFederationBaseUrl, getSiteUrl } from '../_shared/federation-urls.ts';
 import { randomToken, tokenHash, pkceChallenge } from '../_shared/oauth.ts';
 import { HttpError, requireUser, uuid } from '../_shared/user-auth.ts';
-import { browserOrigin, hasScope, MASTODON_SCOPES, mastodonAccessPolicy, mastodonHandler, parameters, rateLimit, requestIp, requireMastodonUser, response, rpc, scopes } from '../_shared/mastodon.ts';
+import { browserOrigin, hasScope, MASTODON_SCOPES, mastodonAccessPolicy, mastodonHandler, parameters, rateLimit, requireMastodonUser, response, rpc, scopes } from '../_shared/mastodon.ts';
 
 const db = () => serviceClient(10000);
 async function authorizationRequest(input: Record<string, unknown>) {
@@ -72,7 +73,7 @@ export const handleOAuthRequest = mastodonHandler(async req => {
       if (input.client_id !== undefined || input.client_secret !== undefined) throw new HttpError(400,'Use one client authentication method');
       try { const credentials = atob(basic); const colon = credentials.indexOf(':'); if (colon < 0) throw new Error(); input.client_id = decodeURIComponent(credentials.slice(0,colon)); input.client_secret = decodeURIComponent(credentials.slice(colon+1)); } catch { throw new HttpError(401,'Invalid client credentials'); }
     }
-    await rateLimit(db(),'token-ip:'+requestIp(req),60);
+    await rateLimit(db(),'token-ip:'+requestAddress(req),60);
     const clientId = uuid(input.client_id,'client_id');
     if (typeof input.client_secret !== 'string' || !/^[0-9a-f]{64}$/.test(input.client_secret)) throw new HttpError(401,'Invalid client credentials');
     const secretHash = await tokenHash(input.client_secret);

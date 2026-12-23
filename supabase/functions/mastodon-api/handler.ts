@@ -1,8 +1,9 @@
+import { requestAddress } from '../_shared/outbound-budget.ts';
 import { serviceClient } from '../_shared/local-actor.ts';
 import { functionPath, getFederationBaseUrl } from '../_shared/federation-urls.ts';
 import { randomToken, tokenHash } from '../_shared/oauth.ts';
 import { HttpError } from '../_shared/user-auth.ts';
-import { access, decimalId, instanceInfo, mastodonAccessPolicy, mastodonHandler, parameters, publicClient, rateLimit, redirectUri, requestIp, response, rpc, safeUrl, scopes, type Grant } from '../_shared/mastodon.ts';
+import { access, decimalId, instanceInfo, mastodonAccessPolicy, mastodonHandler, parameters, publicClient, rateLimit, redirectUri, response, rpc, safeUrl, scopes, type Grant } from '../_shared/mastodon.ts';
 import { accounts, noteBody, relationships, statuses, type AccountRow, type StatusRow } from '../_shared/mastodon-entities.ts';
 
 async function oneAccount(id: string) {
@@ -42,7 +43,7 @@ export const handleMastodonRequest = mastodonHandler(async req => {
   }
   if (path === '/api/v1/apps' && req.method === 'POST') {
     await rateLimit(db,'app-registration:global',100);
-    await rateLimit(db,'app-registration:'+requestIp(req),10);
+    await rateLimit(db,'app-registration:'+requestAddress(req),10);
     const input = await parameters(req);
     if (typeof input.client_name !== 'string' || !input.client_name.trim() || input.client_name.length > 100) throw new HttpError(400,'Provide an app name of at most 100 characters');
     const raw = Array.isArray(input.redirect_uris) ? input.redirect_uris : typeof input.redirect_uris === 'string' ? input.redirect_uris.split(/\s+/) : [];

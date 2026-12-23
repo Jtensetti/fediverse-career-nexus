@@ -2,6 +2,7 @@ import { deliverInboxes } from "../functions/_shared/delivery.ts";
 import { strict as assert } from "node:assert";
 import { createActorDocument, createWebFingerDocument, parseLocalResource } from "../functions/_shared/actor-document.ts";
 import { buildActorUrl, getFederationBaseUrl, getSiteUrl, functionPath } from "../functions/_shared/federation-urls.ts";
+import { requestAddress } from "../functions/_shared/outbound-budget.ts";
 import { generateRsaKeyPair, signRequest, verifySignature, parseSignatureHeader, fetchPublicKey } from "../functions/_shared/http-signature.ts";
 import { remoteUrl, isPublicAddress, readBody } from "../functions/_shared/remote-fetch.ts";
 import { pkceChallenge } from "../functions/_shared/oauth.ts";
@@ -70,11 +71,26 @@ Deno.test("Body limit applies to streamed requests without content-length", asyn
   await assert.rejects(() => readBody(new Request("https://nolto.social", { method: "POST", body: "123456" }), 5));
   assert.equal(await readBody(new Response("åäö"), 6), "åäö");
 });
+Deno.test("A caller cannot choose the address that request limits count", () => {
+  const from = (headers: Record<string, string>) => requestAddress(new Request("https://nolto.social", { headers }));
+  assert.equal(from({ "x-forwarded-for": "1.2.3.4, 9.9.9.9", "x-real-ip": "1.2.3.4" }), "9.9.9.9");
+  assert.equal(from({ "x-real-ip": "1.2.3.4" }), "unknown");
+  const both = { "x-forwarded-for": "1.2.3.4, 8.8.8.8", "cf-connecting-ip": "9.9.9.9" };
+  const previous = Deno.env.get("SUPABASE_URL");
+  try {
+    Deno.env.set("SUPABASE_URL", "http://kong:8000");
+    assert.equal(from(both), "8.8.8.8", "a self-hosted server has no Cloudflare to overwrite the header");
+    Deno.env.set("SUPABASE_URL", "https://project.supabase.co");
+    assert.equal(from(both), "9.9.9.9");
+  } finally {
+    if (previous === undefined) Deno.env.delete("SUPABASE_URL"); else Deno.env.set("SUPABASE_URL", previous);
+  }
+});
 Deno.test("PKCE matches RFC 7636 S256 test vector", async () => {
   assert.equal(await pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
 });
-Deno.test("A key belonging to another user on the same server cannot authorize an actor", async () => {
-  assert.equal(await fetchPublicKey("https://mastodon.social/users/alice#main-key", "https://mastodon.social/users/bob"), null);
+Deno.test("A key on another server cannot authorize an actor", async () => {
+  assert.equal(await fetchPublicKey("https://evil.example/users/bob#main-key", "https://mastodon.social/users/bob"), null);
 });
 Deno.test("HTTP signatures survive a host rewrite but reject body/path/date/header tampering", async () => {
   const keys = await generateRsaKeyPair();

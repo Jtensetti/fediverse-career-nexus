@@ -96,10 +96,6 @@ export async function rpc<T>(db: Db, name: string, args: Record<string, unknown>
 export async function rateLimit(db: Db, key: string, limit: number, seconds = 300) {
   if (!await rpc<boolean>(db, 'mastodon_rate_limit', { p_key: await tokenHash(key), p_limit: limit, p_seconds: seconds })) throw new HttpError(429, 'Too many requests. Try again later.');
 }
-export function requestIp(req: Request) {
-  // Supabase appends the peer address. Never trust the caller's first XFF entry.
-  return req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim().slice(0,128) || 'unknown';
-}
 export async function access(req: Request, db: Db, required?: string, userRequired = false, options: { countRequest?: boolean } = {}): Promise<{ grant: Grant; hash: string }> {
   const raw = req.headers.get('authorization')?.match(/^Bearer ([0-9a-f]{64})$/i)?.[1];
   if (!raw) throw new HttpError(401, 'Access token required');
