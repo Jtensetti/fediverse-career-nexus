@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Segnalato da @",
       "markeraGranskad": "Segna come esaminata"
     },
+    "blockedUsers": {
+      "title": "Utenti bloccati",
+      "empty": "Non hai bloccato nessuno.",
+      "unblock": "Sblocca",
+      "unblockName": "Sblocca {{name}}",
+      "unblocked": "L’utente è stato sbloccato.",
+      "unblockFailed": "Impossibile sbloccare l'utente",
+      "loadFailed": "Impossibile caricare gli utenti bloccati",
+      "unknown": "Utente sconosciuto"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Impossibile bloccare l'utente",
       "attBlockeraDennaAnvandare": "Bloccare questo utente comporterà:",

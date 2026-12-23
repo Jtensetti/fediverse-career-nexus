@@ -3316,6 +3316,16 @@
       "rapporteradAv": "通報者：@",
       "markeraGranskad": "確認済みとしてマーク"
     },
+    "blockedUsers": {
+      "title": "ブロックしたユーザー",
+      "empty": "ブロックしているユーザーはいません。",
+      "unblock": "ブロックを解除",
+      "unblockName": "{{name}}さんのブロックを解除",
+      "unblocked": "ブロックを解除しました。",
+      "unblockFailed": "ブロックを解除できませんでした",
+      "loadFailed": "ブロックしたユーザーを読み込めませんでした",
+      "unknown": "不明なユーザー"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "ユーザーをブロックできませんでした",
       "attBlockeraDennaAnvandare": "このユーザーをブロックすると、以下が行われます。",

@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Reported by @",
       "markeraGranskad": "Mark as reviewed"
     },
+    "blockedUsers": {
+      "title": "Blocked users",
+      "empty": "You have not blocked anyone.",
+      "unblock": "Unblock",
+      "unblockName": "Unblock {{name}}",
+      "unblocked": "User unblocked.",
+      "unblockFailed": "Could not unblock user",
+      "loadFailed": "Could not load your blocked users",
+      "unknown": "Unknown user"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Could not block user",
       "attBlockeraDennaAnvandare": "Blocking this user will:",

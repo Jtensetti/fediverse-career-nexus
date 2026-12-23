@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Anmält av @",
       "markeraGranskad": "Markera granskad"
     },
+    "blockedUsers": {
+      "title": "Blockerade användare",
+      "empty": "Du har inte blockerat någon.",
+      "unblock": "Avblockera",
+      "unblockName": "Avblockera {{name}}",
+      "unblocked": "Användaren är inte längre blockerad.",
+      "unblockFailed": "Kunde inte avblockera användaren",
+      "loadFailed": "Kunde inte ladda dina blockeringar",
+      "unknown": "Okänd användare"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Kunde inte blockera användaren",
       "attBlockeraDennaAnvandare": "Att blockera denna användare kommer att:",

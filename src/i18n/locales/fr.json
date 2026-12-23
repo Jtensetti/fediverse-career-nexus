@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Signalé par @",
       "markeraGranskad": "Marquer comme examiné"
     },
+    "blockedUsers": {
+      "title": "Utilisateurs bloqués",
+      "empty": "Vous n'avez bloqué personne.",
+      "unblock": "Débloquer",
+      "unblockName": "Débloquer {{name}}",
+      "unblocked": "Le compte a été débloqué.",
+      "unblockFailed": "Impossible de débloquer l'utilisateur",
+      "loadFailed": "Impossible de charger vos utilisateurs bloqués",
+      "unknown": "Utilisateur inconnu"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Impossible de bloquer l'utilisateur",
       "attBlockeraDennaAnvandare": "Bloquer cet utilisateur aura pour effet de :",

@@ -36,7 +36,7 @@ const mocks = {
     export const createSkill=async()=>null; export const deleteSkill=async()=>false;`,
   'sonner': 'export const toast={error:message=>{throw new Error(message);}};',
 };
-for (const name of ['auth/BlueskySignIn','settings/MastodonConnection','messaging/DMPrivacySettings','settings/FreelancerSettings','content/ProfileImageUpload','settings/NetworkVisibilityToggle','social/VerificationBadge','settings/DeleteAccountSection','settings/DataExportSection','settings/AccountMigrationSection','settings/EmailNotificationPreferences','auth/MFASettings']) mocks['@/components/'+name] = 'export default ()=>null;';
+for (const name of ['auth/BlueskySignIn','settings/MastodonConnection','messaging/DMPrivacySettings','settings/FreelancerSettings','content/ProfileImageUpload','settings/NetworkVisibilityToggle','social/VerificationBadge','settings/DeleteAccountSection','settings/DataExportSection','settings/BlockedUsers','settings/AccountMigrationSection','settings/EmailNotificationPreferences','auth/MFASettings']) mocks['@/components/'+name] = 'export default ()=>null;';
 mocks['../../components/layout/Navbar'] = mocks['../../components/layout/Footer'] = 'export default ()=>null;';
 registerHooks({
   resolve(specifier, context, next) {

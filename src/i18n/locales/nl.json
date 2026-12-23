@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Gemeld door @",
       "markeraGranskad": "Markeren als beoordeeld"
     },
+    "blockedUsers": {
+      "title": "Geblokkeerde gebruikers",
+      "empty": "U hebt niemand geblokkeerd.",
+      "unblock": "Deblokkeren",
+      "unblockName": "{{name}} deblokkeren",
+      "unblocked": "Het account is gedeblokkeerd.",
+      "unblockFailed": "Kon gebruiker niet deblokkeren",
+      "loadFailed": "Kon uw geblokkeerde gebruikers niet laden",
+      "unknown": "Onbekende gebruiker"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Kon gebruiker niet blokkeren",
       "attBlockeraDennaAnvandare": "Deze gebruiker blokkeren zal:",

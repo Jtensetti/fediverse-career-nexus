@@ -39,6 +39,7 @@ import NetworkVisibilityToggle from "@/components/settings/NetworkVisibilityTogg
 import VerificationBadge from "@/components/social/VerificationBadge";
 import { toast } from "sonner";
 import DeleteAccountSection from "@/components/settings/DeleteAccountSection";
+import BlockedUsers from "@/components/settings/BlockedUsers";
 import DataExportSection from "@/components/settings/DataExportSection";
 import AccountMigrationSection from "@/components/settings/AccountMigrationSection";
 import EmailNotificationPreferences from "@/components/settings/EmailNotificationPreferences";
@@ -1170,6 +1171,8 @@ const ProfileEditPage = () => {
                 <EmailNotificationPreferences />
               </CardContent>
             </Card>
+
+            <BlockedUsers />
 
             <DataExportSection />
 

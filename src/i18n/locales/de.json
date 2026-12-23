@@ -3316,6 +3316,16 @@
       "rapporteradAv": "Gemeldet von @",
       "markeraGranskad": "Als überprüft markieren"
     },
+    "blockedUsers": {
+      "title": "Blockierte Nutzer",
+      "empty": "Sie haben niemanden blockiert.",
+      "unblock": "Blockierung aufheben",
+      "unblockName": "Blockierung von {{name}} aufheben",
+      "unblocked": "Die Blockierung wurde aufgehoben.",
+      "unblockFailed": "Die Blockierung konnte nicht aufgehoben werden",
+      "loadFailed": "Ihre blockierten Nutzer konnten nicht geladen werden",
+      "unknown": "Unbekannter Nutzer"
+    },
     "blockUserDialog": {
       "kundeInteBlockeraAnvandaren": "Nutzer konnte nicht blockiert werden",
       "attBlockeraDennaAnvandare": "Das Blockieren dieses Nutzers wird:",
