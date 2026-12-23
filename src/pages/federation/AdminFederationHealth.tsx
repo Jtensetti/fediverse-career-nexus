@@ -47,20 +47,16 @@ interface Alert {
   created_at: string | null;
 }
 
-interface InstanceHealth {
+interface ServerActivity {
   host: string;
-  health_score: number | null;
-  request_count_24h: number | null;
-  error_count_24h: number | null;
-  last_seen_at: string | null;
-  status: string;
+  requests: number;
 }
 
 export default function AdminFederationHealth() {
   const [health, setHealth] = useState<FederationHealth | null>(null);
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [instances, setInstances] = useState<InstanceHealth[]>([]);
+  const [instances, setInstances] = useState<ServerActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -89,13 +85,9 @@ export default function AdminFederationHealth() {
         .limit(20);
       setAlerts(alertsData || []);
 
-      // Load instance health
-      const { data: instancesData } = await supabase
-        .from("remote_instances")
-        .select("host, health_score, request_count_24h, error_count_24h, last_seen_at, status")
-        .order("request_count_24h", { ascending: false })
-        .limit(20);
-      setInstances(instancesData || []);
+      const { data: serverData, error: serverError } = await supabase.functions.invoke("federation-rate-limits", { body: { action: "getServers" } });
+      if (serverError) throw serverError;
+      setInstances(serverData.servers);
 
     } catch (error) {
       console.error("Error loading health data:", error);
@@ -169,12 +161,6 @@ export default function AdminFederationHealth() {
       case "warning": return "secondary";
       default: return "outline";
     }
-  };
-
-  const getHealthColor = (score: number) => {
-    if (score >= 80) return "text-green-500";
-    if (score >= 50) return "text-yellow-500";
-    return "text-red-500";
   };
 
   if (loading) {
@@ -372,21 +358,8 @@ export default function AdminFederationHealth() {
                   ) : (
                     instances.map((instance) => (
                       <div key={instance.host} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                        <div className="flex items-center gap-3">
-                          <span className={`font-medium ${getHealthColor(instance.health_score ?? 0)}`}>
-                            {instance.health_score === null ? "—" : `${instance.health_score}%`}
-                          </span>
-                          <span className="font-mono text-sm">{instance.host}</span>
-                        </div>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span>{instance.request_count_24h}{' '}{tx("ui.adminFederationHealth.req24h")}</span>
-                          {(instance.error_count_24h ?? 0) > 0 && (
-                            <Badge variant="destructive">{instance.error_count_24h}{' '}{tx("ui.adminFederationHealth.errors")}</Badge>
-                          )}
-                          <Badge variant={instance.status === "active" ? "default" : "secondary"}>
-                            {instance.status}
-                          </Badge>
-                        </div>
+                        <span className="font-mono text-sm">{instance.host}</span>
+                        <span className="text-sm text-muted-foreground">{instance.requests}{' '}{tx("ui.adminFederationHealth.req24h")}</span>
                       </div>
                     ))
                   )}

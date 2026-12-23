@@ -16,8 +16,6 @@ Deno.serve(adminHandler(async req => {
     expiredCache: expired("remote_actors_cache").lt("expires_at", daysAgo(0)),
     // A null acknowledged_at never compares as older, so unread alerts stay.
     oldAlerts: expired("federation_alerts").lt("acknowledged_at", daysAgo(30)),
-    ...(dryRun ? {} : { instanceHealthReset: db.from("remote_instances")
-      .update({ request_count_24h: 0, error_count_24h: 0 }, { count: "exact" }).gt("request_count_24h", 0) }),
   };
   const results: Record<string, number> = {};
   for (const [name, job] of Object.entries(jobs)) {
