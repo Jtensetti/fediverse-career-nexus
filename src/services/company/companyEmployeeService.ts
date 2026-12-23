@@ -16,6 +16,16 @@ export interface EmployeeWithProfile extends CompanyEmployee {
   } | null;
 }
 
+async function withProfiles(employees: CompanyEmployee[]): Promise<EmployeeWithProfile[]> {
+  if (!employees.length) return [];
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, fullname, avatar_url, headline, username")
+    .in("id", employees.map(employee => employee.user_id));
+  const profileMap = new Map(profiles?.map(profile => [profile.id, profile]));
+  return employees.map(employee => ({ ...employee, profile: profileMap.get(employee.user_id) || null }));
+}
+
 /**
  * Get verified current employees for public display on the People tab.
  */
@@ -36,21 +46,7 @@ export async function getVerifiedEmployees(
   }
 
   // Fetch profiles for these employees
-  if (data && data.length > 0) {
-    const userIds = data.map((e) => e.user_id);
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, fullname, avatar_url, headline, username")
-      .in("id", userIds);
-
-    const profileMap = new Map(profiles?.map((p) => [p.id, p]) || []);
-    return data.map((emp) => ({
-      ...emp,
-      profile: profileMap.get(emp.user_id) || null,
-    }));
-  }
-
-  return data || [];
+  return withProfiles(data || []);
 }
 
 /**
@@ -72,21 +68,7 @@ export async function getAllEmployees(
     return [];
   }
 
-  if (data && data.length > 0) {
-    const userIds = data.map((e) => e.user_id);
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, fullname, avatar_url, headline, username")
-      .in("id", userIds);
-
-    const profileMap = new Map(profiles?.map((p) => [p.id, p]) || []);
-    return data.map((emp) => ({
-      ...emp,
-      profile: profileMap.get(emp.user_id) || null,
-    }));
-  }
-
-  return data || [];
+  return withProfiles(data || []);
 }
 
 /**
@@ -108,21 +90,7 @@ export async function getPendingEmployees(
     return [];
   }
 
-  if (data && data.length > 0) {
-    const userIds = data.map((e) => e.user_id);
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, fullname, avatar_url, headline, username")
-      .in("id", userIds);
-
-    const profileMap = new Map(profiles?.map((p) => [p.id, p]) || []);
-    return data.map((emp) => ({
-      ...emp,
-      profile: profileMap.get(emp.user_id) || null,
-    }));
-  }
-
-  return data || [];
+  return withProfiles(data || []);
 }
 
 /**

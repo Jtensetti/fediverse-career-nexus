@@ -116,6 +116,52 @@ export interface Skill {
   endorsements: number;
 }
 
+/** The parts of a profile kept in their own tables, fetched at the same time. */
+async function profileDetails(userId: string) {
+  const [experience, education, skills, settings, connections] = await Promise.all([
+    supabase.from("experiences").select("*").eq("user_id", userId)
+      .order("is_current_role", { ascending: false })
+      .order("start_date", { ascending: false, nullsFirst: false }),
+    supabase.from("education").select("*").eq("user_id", userId),
+    supabase.from("skills").select("*").eq("user_id", userId),
+    // A member without saved settings has no row; that is not an error.
+    supabase.from("user_settings").select("show_network_connections").eq("user_id", userId).maybeSingle(),
+    supabase.from("user_connections").select("*", { count: "exact", head: true })
+      .or(`user_id.eq.${userId},connected_user_id.eq.${userId}`).eq("status", "accepted"),
+  ]);
+  const error = experience.error || education.error || skills.error || connections.error;
+  if (error) throw error;
+  return {
+    showNetwork: settings.data?.show_network_connections ?? true,
+    connections: connections.count || 0,
+    experience: (experience.data || []).map((exp) => ({
+      id: exp.id,
+      title: exp.title,
+      company: exp.company,
+      isCurrentRole: exp.is_current_role ?? false,
+      startDate: exp.start_date || undefined,
+      endDate: exp.end_date || undefined,
+      location: exp.location || undefined,
+      description: exp.description || undefined,
+      isVerified: exp.verification_status === "verified",
+    })),
+    education: (education.data || []).map((edu) => ({
+      id: edu.id,
+      institution: edu.institution,
+      degree: edu.degree,
+      field: edu.field || undefined,
+      startYear: edu.start_year ?? undefined,
+      endYear: edu.end_year ?? undefined,
+      isVerified: edu.verification_status === "verified",
+    })),
+    skills: (skills.data || []).map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      endorsements: skill.endorsements || 0,
+    })),
+  };
+}
+
 export const getCurrentUserProfile = async (): Promise<UserProfile | null> => {
   try {
     // Check session first
@@ -146,46 +192,7 @@ export const getCurrentUserProfile = async (): Promise<UserProfile | null> => {
       return null;
     }
 
-    // Get experience - ordered by current role first, then by start date descending
-    const { data: experience, error: experienceError } = await supabase
-      .from("experiences")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("is_current_role", { ascending: false })
-      .order("start_date", { ascending: false, nullsFirst: false });
-
-    if (experienceError) throw experienceError;
-
-    // Get education
-    const { data: education, error: educationError } = await supabase
-      .from("education")
-      .select("*")
-      .eq("user_id", user.id);
-
-    if (educationError) throw educationError;
-
-    // Get skills
-    const { data: skills, error: skillsError } = await supabase.from("skills").select("*").eq("user_id", user.id);
-
-    if (skillsError) throw skillsError;
-
-    // Get user settings - use maybeSingle to avoid 406 errors when no settings exist
-    const { data: settings } = await supabase
-      .from("user_settings")
-      .select("show_network_connections")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    // Don't throw for missing settings, use default value
-
-    // Get connection count
-    const { count: connectionCount, error: connectionError } = await supabase
-      .from("user_connections")
-      .select("*", { count: "exact", head: true })
-      .or(`user_id.eq.${user.id},connected_user_id.eq.${user.id}`)
-      .eq("status", "accepted");
-
-    if (connectionError) throw connectionError;
+    const { showNetwork, ...details } = await profileDetails(user.id);
 
     const userProfile = {
       id: profile.id,
@@ -197,8 +204,7 @@ export const getCurrentUserProfile = async (): Promise<UserProfile | null> => {
       headerUrl: profile.header_url || undefined,
       isVerified: profile.is_verified || false,
       domain: profile.domain || "",
-      connections: connectionCount || 0,
-      networkVisibilityEnabled: settings?.show_network_connections ?? true,
+      networkVisibilityEnabled: showNetwork,
       connectionDegree: 0, // Self profile is 0 degree
       // Federated auth fields
       authType: (profile.auth_type as "local" | "federated") || "local",
@@ -216,31 +222,7 @@ export const getCurrentUserProfile = async (): Promise<UserProfile | null> => {
         phone: profile.phone || "",
         location: profile.location || "",
       },
-      experience: (experience || []).map((exp) => ({
-        id: exp.id,
-        title: exp.title,
-        company: exp.company,
-        isCurrentRole: exp.is_current_role ?? false,
-        startDate: exp.start_date || undefined,
-        endDate: exp.end_date || undefined,
-        location: exp.location || undefined,
-        description: exp.description || undefined,
-        isVerified: exp.verification_status === "verified",
-      })),
-      education: (education || []).map((edu) => ({
-        id: edu.id,
-        institution: edu.institution,
-        degree: edu.degree,
-        field: edu.field || undefined,
-        startYear: edu.start_year ?? undefined,
-        endYear: edu.end_year ?? undefined,
-        isVerified: edu.verification_status === "verified",
-      })),
-      skills: (skills || []).map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        endorsements: skill.endorsements || 0,
-      })),
+      ...details,
     };
 
     return userProfile;
@@ -280,46 +262,7 @@ export const getUserProfileByUsername = async (usernameOrId: string): Promise<Us
       phoneNumber = ownProfile?.phone || "";
     }
 
-    // Get experience - ordered by current role first, then by start date descending
-    const { data: experience, error: experienceError } = await supabase
-      .from("experiences")
-      .select("*")
-      .eq("user_id", profile.id)
-      .order("is_current_role", { ascending: false })
-      .order("start_date", { ascending: false, nullsFirst: false });
-
-    if (experienceError) throw experienceError;
-
-    // Get education
-    const { data: education, error: educationError } = await supabase
-      .from("education")
-      .select("*")
-      .eq("user_id", profile.id);
-
-    if (educationError) throw educationError;
-
-    // Get skills
-    const { data: skills, error: skillsError } = await supabase.from("skills").select("*").eq("user_id", profile.id);
-
-    if (skillsError) throw skillsError;
-
-    // Get user settings - use maybeSingle to avoid 406 errors when no settings exist
-    const { data: settings } = await supabase
-      .from("user_settings")
-      .select("show_network_connections")
-      .eq("user_id", profile.id)
-      .maybeSingle();
-
-    const networkVisibilityEnabled = settings?.show_network_connections ?? true;
-
-    // Get connection count
-    const { count: connectionCount, error: connectionError } = await supabase
-      .from("user_connections")
-      .select("*", { count: "exact", head: true })
-      .or(`user_id.eq.${profile.id},connected_user_id.eq.${profile.id}`)
-      .eq("status", "accepted");
-
-    if (connectionError) throw connectionError;
+    const { showNetwork, ...details } = await profileDetails(profile.id);
 
     // If we have a current user, get connection degree with viewed profile
     let connectionDegree = null;
@@ -340,8 +283,7 @@ export const getUserProfileByUsername = async (usernameOrId: string): Promise<Us
       avatarUrl: profile.avatar_url || undefined,
       headerUrl: profile.header_url || undefined,
       isVerified: profile.is_verified || false,
-      connections: connectionCount || 0,
-      networkVisibilityEnabled,
+      networkVisibilityEnabled: showNetwork,
       connectionDegree: connectionDegree ?? undefined,
       // Federated auth fields
       authType: (profile.auth_type as "local" | "federated") || "local",
@@ -360,31 +302,7 @@ export const getUserProfileByUsername = async (usernameOrId: string): Promise<Us
         phone: phoneNumber,
         location: profile.location || "",
       },
-      experience: (experience || []).map((exp) => ({
-        id: exp.id,
-        title: exp.title,
-        company: exp.company,
-        isCurrentRole: exp.is_current_role ?? false,
-        startDate: exp.start_date || undefined,
-        endDate: exp.end_date || undefined,
-        location: exp.location || undefined,
-        description: exp.description || undefined,
-        isVerified: exp.verification_status === "verified",
-      })),
-      education: (education || []).map((edu) => ({
-        id: edu.id,
-        institution: edu.institution,
-        degree: edu.degree,
-        field: edu.field || undefined,
-        startYear: edu.start_year ?? undefined,
-        endYear: edu.end_year ?? undefined,
-        isVerified: edu.verification_status === "verified",
-      })),
-      skills: (skills || []).map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        endorsements: skill.endorsements || 0,
-      })),
+      ...details,
     };
   } catch (error) {
     console.error("Error fetching user profile:", error);

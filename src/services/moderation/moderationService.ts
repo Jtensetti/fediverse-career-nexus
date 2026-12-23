@@ -221,65 +221,28 @@ export async function revokeBan(banId: string): Promise<boolean> {
   }
 }
 
-export async function getActiveBans(): Promise<UserBan[]> {
+async function getBans(activeOnly: boolean): Promise<UserBan[]> {
   try {
-    const { data, error } = await supabase
-      .from("user_bans")
-      .select("*")
-      .is("revoked_at", null)
-      .or("expires_at.is.null,expires_at.gt.now()")
-      .order("created_at", { ascending: false });
-
+    let query = supabase.from("user_bans").select("*").order("created_at", { ascending: false });
+    if (activeOnly) query = query.is("revoked_at", null).or("expires_at.is.null,expires_at.gt.now()");
+    const { data, error } = await query;
     if (error) throw error;
-    if (!data || data.length === 0) return [];
+    if (!data?.length) return [];
 
-    // Fetch user profiles from public_profiles view
-    const userIds = [...new Set(data.map(b => b.user_id))];
     const { data: profiles } = await supabase
       .from("public_profiles")
       .select("id, username, fullname, avatar_url")
-      .in("id", userIds);
-
+      .in("id", [...new Set(data.map(ban => ban.user_id))]);
     const profileMap = new Map((profiles || []).map(p => [p.id, p]));
-
-    return data.map(ban => ({
-      ...ban,
-      user: profileMap.get(ban.user_id) || null
-    })) as unknown as UserBan[];
+    return data.map(ban => ({ ...ban, user: profileMap.get(ban.user_id) || null })) as unknown as UserBan[];
   } catch (error) {
-    console.error("Error fetching active bans:", error);
+    console.error("Error fetching bans:", error);
     return [];
   }
 }
 
-export async function getAllBans(): Promise<UserBan[]> {
-  try {
-    const { data, error } = await supabase
-      .from("user_bans")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    if (!data || data.length === 0) return [];
-
-    // Fetch user profiles from public_profiles view
-    const userIds = [...new Set(data.map(b => b.user_id))];
-    const { data: profiles } = await supabase
-      .from("public_profiles")
-      .select("id, username, fullname, avatar_url")
-      .in("id", userIds);
-
-    const profileMap = new Map((profiles || []).map(p => [p.id, p]));
-
-    return data.map(ban => ({
-      ...ban,
-      user: profileMap.get(ban.user_id) || null
-    })) as unknown as UserBan[];
-  } catch (error) {
-    console.error("Error fetching all bans:", error);
-    return [];
-  }
-}
+export const getActiveBans = () => getBans(true);
+export const getAllBans = () => getBans(false);
 
 // Get moderation statistics
 export async function getModerationStats(): Promise<ModerationStats> {

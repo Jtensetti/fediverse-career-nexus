@@ -1,5 +1,4 @@
 
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,7 +33,8 @@ export default function HealthCheckStatus() {
       // Use standard fetch API instead of directly accessing the protected url property
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/healthz`);
       
-      if (!response.ok) {
+      // 503 is an answer too: it carries which check failed.
+      if (!response.ok && response.status !== 503) {
         throw new Error('Failed to fetch health status');
       }
       
@@ -53,11 +53,6 @@ export default function HealthCheckStatus() {
     queryFn: fetchHealthStatus,
     refetchInterval: 60000, // Refresh every minute
   });
-  
-  useEffect(() => {
-    if (!isFetching && data) {
-    }
-  }, [data, isFetching]);
   
   const handleRefresh = () => {
     refetch();
