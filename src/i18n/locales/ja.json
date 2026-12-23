@@ -149,7 +149,8 @@
     "allMethods": "すべてのログイン方法",
     "socialUnavailable": "一部のログイン方法は一時的に利用できません。",
     "mastodonAccount": "あなたのMastodonアカウント",
-    "accountAgreement": "アカウントを作成すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したものとみなされます。"
+    "accountAgreement": "アカウントを作成すると、<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意したものとみなされます。",
+    "newTermsNotice": "2027年1月23日から新しい利用規約が適用されます"
   },
   "footer": {
     "tagline": "仕事に携わる人々のためのオープンネットワーク。",
@@ -4386,5 +4387,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "違法コンテンツを報告する（DSA）"
   }
 }

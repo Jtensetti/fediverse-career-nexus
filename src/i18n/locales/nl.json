@@ -149,7 +149,8 @@
     "allMethods": "Alle aanmeldmethoden",
     "socialUnavailable": "Sommige aanmeldmethoden zijn tijdelijk niet beschikbaar.",
     "mastodonAccount": "Uw Mastodon-account",
-    "accountAgreement": "Door een account aan te maken, gaat u akkoord met onze <terms>gebruiksvoorwaarden</terms> en ons <privacy>privacybeleid</privacy>."
+    "accountAgreement": "Door een account aan te maken, gaat u akkoord met onze <terms>gebruiksvoorwaarden</terms> en ons <privacy>privacybeleid</privacy>.",
+    "newTermsNotice": "Nieuwe voorwaarden vanaf 23 januari 2027"
   },
   "footer": {
     "tagline": "Een open netwerk voor professionals.",
@@ -4386,5 +4387,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "Illegale inhoud melden (DSA)"
   }
 }

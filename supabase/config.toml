@@ -11,6 +11,9 @@ verify_jwt = false
 [functions.atproto-auth]
 verify_jwt = false
 
+[functions.send-terms-notice]
+verify_jwt = false
+
 [functions.import-sign-in-profile]
 verify_jwt = false
 

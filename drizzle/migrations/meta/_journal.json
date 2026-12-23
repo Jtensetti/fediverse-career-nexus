@@ -29,6 +29,13 @@
       "when": 1797774221551,
       "tag": "0003_new_account_name_from_sign_in_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798055604231,
+      "tag": "0004_terms_notice_dispatch",
+      "breakpoints": true
     }
   ]
 }

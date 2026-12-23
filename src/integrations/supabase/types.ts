@@ -4030,6 +4030,37 @@ export type Database = {
           },
         ]
       }
+      terms_notice_deliveries: {
+        Row: {
+          attempts: number
+          claimed_at: string
+          email_hash: string
+          sent_at: string | null
+          state: string
+          user_id: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          claimed_at?: string
+          email_hash: string
+          sent_at?: string | null
+          state?: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string
+          email_hash?: string
+          sent_at?: string | null
+          state?: string
+          user_id?: string
+          version?: string
+        }
+        Relationships: []
+      }
       user_bans: {
         Row: {
           banned_by: string
@@ -5000,6 +5031,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      claim_terms_notice: {
+        Args: { _email_hash: string; _user_id: string; _version: string }
+        Returns: boolean
+      }
       cleanup_expired_actor_cache: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -5721,6 +5756,16 @@ export type Database = {
       set_poll_votes: {
         Args: { p_option_indices: number[]; p_poll_id: string }
         Returns: undefined
+      }
+      terms_notice_audience: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          banned: boolean
+          confirmed: boolean
+          email: string
+          profile_state: string
+          user_id: string
+        }[]
       }
       undo_remote_interaction: {
         Args: { p_activity_id: string; p_actor_id: string }

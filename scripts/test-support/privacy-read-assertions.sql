@@ -89,4 +89,16 @@ SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d90000
 SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000003-0000-4000-8000-000000000000')='Chosen Name','a name entered at sign-up wins over the provider name');
 SELECT public.test_assert((SELECT fullname FROM public.profiles WHERE id='d9000004-0000-4000-8000-000000000000') IS NULL,'a blank provider name leaves the profile name empty');
 SELECT public.test_assert((SELECT avatar_url FROM public.profiles WHERE id='d9000001-0000-4000-8000-000000000000') IS NULL,'a provider picture link is never stored as the profile picture directly');
+-- One-time terms notice: the ledger and audience are for the backend only, and a mailbox is claimed once.
+RESET ROLE;
+SELECT public.test_assert(NOT has_table_privilege('anon','public.terms_notice_deliveries','SELECT') AND NOT has_table_privilege('authenticated','public.terms_notice_deliveries','SELECT,INSERT,UPDATE,DELETE'),'members and visitors cannot touch the terms notice ledger');
+SELECT public.test_assert(NOT has_function_privilege('anon','public.terms_notice_audience()','EXECUTE') AND NOT has_function_privilege('authenticated','public.terms_notice_audience()','EXECUTE') AND NOT has_function_privilege('authenticated','public.claim_terms_notice(text,uuid,text)','EXECUTE'),'members and visitors cannot list the audience or claim a delivery');
+SELECT public.test_assert(public.claim_terms_notice('2027-01-23','d9000001-0000-4000-8000-000000000000','hash-a'),'first claim succeeds');
+SELECT public.test_assert(NOT public.claim_terms_notice('2027-01-23','d9000001-0000-4000-8000-000000000000','hash-a'),'a claimed delivery is not claimed twice');
+SELECT public.test_assert(NOT public.claim_terms_notice('2027-01-23','d9000002-0000-4000-8000-000000000000','hash-a'),'the same mailbox is not claimed for a second account');
+UPDATE public.terms_notice_deliveries SET state='failed' WHERE user_id='d9000001-0000-4000-8000-000000000000';
+SELECT public.test_assert(public.claim_terms_notice('2027-01-23','d9000001-0000-4000-8000-000000000000','hash-a'),'a failed delivery may be retried');
+UPDATE public.terms_notice_deliveries SET state='sent' WHERE user_id='d9000001-0000-4000-8000-000000000000';
+SELECT public.test_assert(NOT public.claim_terms_notice('2027-01-23','d9000001-0000-4000-8000-000000000000','hash-a'),'a sent delivery is never claimed again');
+SELECT public.test_assert((SELECT count(*) FROM public.terms_notice_audience() WHERE user_id='d9000001-0000-4000-8000-000000000000' AND profile_state='active' AND NOT banned)=1,'the audience lists an active account once');
 ROLLBACK;

@@ -56,10 +56,11 @@ export function Notice() {
   const { pathname } = useLocation();
   const { i18n } = useTranslation();
   const [closed, close] = useState(false);
-  if (closed || (!user && !["/auth","/signup","/register"].includes(pathname)) || Date.now() >= effective || pathname === next) return null;
-  return <aside className="fixed bottom-20 right-4 z-40 flex max-w-[90vw] gap-3 rounded-xl border bg-background p-3 text-sm shadow-lg">
+  // Signed-out visitors get the notice inline on the sign-up page instead, where a floating box would cover the form.
+  if (closed || !user || pathname.startsWith("/auth") || Date.now() >= effective || pathname === next) return null;
+  return <aside className="flex w-full items-center justify-center gap-3 border-b bg-muted px-4 py-2 text-sm">
     <Link className="underline" to={next}>{i18n.language.startsWith("sv") ? "Nya villkor från 23 januari 2027" : "New terms from 23 January 2027"}</Link>
-    <button aria-label={i18n.language.startsWith("sv") ? "Stäng" : "Dismiss"} onClick={()=>close(true)}>×</button>
+    <button className="rounded-full px-2 hover:bg-foreground/10" aria-label={i18n.language.startsWith("sv") ? "Stäng" : "Dismiss"} onClick={()=>close(true)}>×</button>
   </aside>;
 }
 
@@ -97,9 +98,9 @@ export default function Policy({ dsa=false }: { dsa?:boolean }) {
   const [sv,set] = useState(i18n.language.startsWith("sv"));
   const tr:Translate = (a,b)=>sv?a:b;
   return <main lang={sv?"sv":"en"} className="container max-w-3xl px-5 py-12 space-y-7 leading-relaxed [&_a]:underline">
-    <nav className="flex justify-between"><Link to="/">← Nolto</Link><button className="underline" onClick={()=>set(!sv)}>{tr("English","Svenska")}</button></nav>
+    <nav className="flex justify-between"><Link to="/">{"← Nolto"}</Link><button className="underline" onClick={()=>set(!sv)}>{tr("English","Svenska")}</button></nav>
     <h1 className="text-3xl font-bold">{dsa?tr("Moderering och DSA","Moderation and the DSA"):tr("Användarvillkor","Terms of service")}</h1>
-    <p>{tr("Kontakt för användare och myndigheter på svenska och engelska","Contact for users and authorities in Swedish and English")} · Jonatan Tensetti · <a href={"mailto:"+legalContact}>{legalContact}</a></p>
+    <p>{tr("Kontakt för användare och myndigheter på svenska och engelska","Contact for users and authorities in Swedish and English")}{" · Jonatan Tensetti · "}<a href={"mailto:"+legalContact}>{legalContact}</a></p>
     {dsa ? <>
       <p>{tr("Använd menyn vid innehållet för regelbrott. Du kan också mejla direkt, även utan konto. Beskriv vad som hänt och länka till innehållet. Vi kan begränsa vad som visas på Nolto men kan inte radera original på andra servrar.","Use the content menu for rule violations or email us directly, even without an account. Explain what happened and include a link. We can restrict visibility on Nolto but cannot delete originals on other servers.")}</p>
       <Intake tr={tr}/>

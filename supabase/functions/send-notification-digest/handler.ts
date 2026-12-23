@@ -5,6 +5,8 @@
  * notifications newer than the last delivered watermark.
  */
 
+import { deliverableEmail } from "../_shared/deliverable-email.ts";
+
 export interface DigestNotification { id: string; type: string; content: string | null; created_at: string; actor_id: string | null }
 export interface DigestTracking { last_digest_sent_at: string | null; last_digest_watermark: string | null; claim_token: string | null; claimed_at: string | null; last_failure_at: string | null; failure_count: number }
 export interface DigestDeps {
@@ -27,14 +29,7 @@ export interface DigestDeps {
 const HOUR = 3600_000;
 const DIGEST_INTERVAL = 36 * HOUR;
 const CLAIM_TTL = 15 * 60_000;
-const SYNTHETIC = /(\.federated\.local|\.local|\.localhost|\.invalid|\.test|\.example|\.internal)$|^(example\.(com|org|net)|localhost)$/i;
-
-/** Only a syntactically ordinary, real-looking Auth address is deliverable. */
-export function deliverableEmail(email: string | null | undefined): boolean {
-  if (typeof email !== "string" || email.length > 254) return false;
-  const match = /^[^\s@]+@([a-z0-9-]+(\.[a-z0-9-]+)+)$/i.exec(email);
-  return !!match && !SYNTHETIC.test(match[1]);
-}
+export { deliverableEmail };
 
 const failureBackoff = (count: number) => Math.min(HOUR * 2 ** Math.min(count, 6), 48 * HOUR);
 

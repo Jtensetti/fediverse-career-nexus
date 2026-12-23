@@ -529,6 +529,7 @@ export default function AuthPage() {
       <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
         <Trans i18nKey="auth.accountAgreement" components={{ terms: <Link to="/terms" className="underline" />, privacy: <Link to="/privacy" className="underline" /> }} />
       </p>
+      {Date.now() < Date.parse("2027-01-23T00:00:00+01:00") && <p className="mt-3 text-center text-sm"><Link to="/terms/2027-01-23" className="font-medium underline">{t("auth.newTermsNotice")}</Link></p>}
     </div>
   </main>;
 }

@@ -149,7 +149,8 @@
     "allMethods": "Alle Anmeldemethoden",
     "socialUnavailable": "Einige Anmeldemethoden sind vorübergehend nicht verfügbar.",
     "mastodonAccount": "Ihr Mastodon-Konto",
-    "accountAgreement": "Mit der Erstellung eines Kontos stimmen Sie unseren <terms>Nutzungsbedingungen</terms> und unserer <privacy>Datenschutzerklärung</privacy> zu."
+    "accountAgreement": "Mit der Erstellung eines Kontos stimmen Sie unseren <terms>Nutzungsbedingungen</terms> und unserer <privacy>Datenschutzerklärung</privacy> zu.",
+    "newTermsNotice": "Neue Nutzungsbedingungen ab dem 23. Januar 2027"
   },
   "footer": {
     "tagline": "Ein offenes Netzwerk für Menschen im Berufsleben.",
@@ -4386,5 +4387,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "Rechtswidrige Inhalte melden (DSA)"
   }
 }

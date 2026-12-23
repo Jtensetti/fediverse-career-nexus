@@ -149,7 +149,8 @@
     "allMethods": "Todos los métodos de inicio de sesión",
     "socialUnavailable": "Algunos métodos de inicio de sesión no están disponibles temporalmente.",
     "mastodonAccount": "Tu cuenta de Mastodon",
-    "accountAgreement": "Al crear una cuenta, aceptas nuestros <terms>términos de servicio</terms> y nuestra <privacy>política de privacidad</privacy>."
+    "accountAgreement": "Al crear una cuenta, aceptas nuestros <terms>términos de servicio</terms> y nuestra <privacy>política de privacidad</privacy>.",
+    "newTermsNotice": "Nuevas condiciones a partir del 23 de enero de 2027"
   },
   "footer": {
     "tagline": "Una red abierta para profesionales.",
@@ -4386,5 +4387,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "Denunciar contenido ilegal (DSA)"
   }
 }

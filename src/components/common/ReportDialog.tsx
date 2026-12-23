@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ export function ReportDialog({
           }
         </DialogDescription>
       </DialogHeader>
-      <a href="/dsa" className="text-sm underline">{t("report.illegalDSA", "Report illegal content (DSA)")}</a>
+      <Link to="/dsa" className="text-sm underline">{t("report.illegalDSA")}</Link>
       
       <div className="space-y-4 py-4">
         <div className="space-y-3">

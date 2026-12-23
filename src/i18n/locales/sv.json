@@ -149,7 +149,8 @@
     "allMethods": "Alla inloggningssätt",
     "socialUnavailable": "Några inloggningssätt är tillfälligt otillgängliga.",
     "mastodonAccount": "Ditt Mastodon-konto",
-    "accountAgreement": "Genom att skapa ett konto godkänner du våra <terms>användarvillkor</terms> och vår <privacy>integritetspolicy</privacy>."
+    "accountAgreement": "Genom att skapa ett konto godkänner du våra <terms>användarvillkor</terms> och vår <privacy>integritetspolicy</privacy>.",
+    "newTermsNotice": "Nya villkor från 23 januari 2027"
   },
   "footer": {
     "tagline": "Ett öppet nätverk för människor i arbetslivet.",
@@ -4394,5 +4395,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "Anmäl olagligt innehåll (DSA)"
   }
 }

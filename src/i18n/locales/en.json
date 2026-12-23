@@ -149,7 +149,8 @@
     "allMethods": "All sign-in methods",
     "socialUnavailable": "Some sign-in methods are temporarily unavailable.",
     "mastodonAccount": "Your Mastodon account",
-    "accountAgreement": "By creating an account, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>."
+    "accountAgreement": "By creating an account, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
+    "newTermsNotice": "New terms from 23 January 2027"
   },
   "footer": {
     "tagline": "An open network for people in working life.",
@@ -4386,5 +4387,8 @@
         }
       }
     }
+  },
+  "report": {
+    "illegalDSA": "Report illegal content (DSA)"
   }
 }
