@@ -23,8 +23,8 @@ export interface TermsNoticeDeps {
 }
 type Reason = "no_profile" | "deleted" | "blocked" | "unconfirmed" | "placeholder_or_invalid" | "duplicate_address" | "already_sent" | "in_progress" | "attempts_exhausted";
 
-export interface TermsNoticeResult { success: true; version: string; dryRun: boolean; accounts: number; eligible: number; wouldSend?: number; sent?: number; failed?: number; skipped: Partial<Record<Reason, number>> }
-export async function runTermsNotice(deps: TermsNoticeDeps, options: { dryRun: boolean }): Promise<TermsNoticeResult> {
+export interface TermsNoticeResult { success: true; version: string; dryRun: boolean; accounts: number; eligible: number; wouldSend?: number; refused?: "count_changed"; sent?: number; failed?: number; skipped: Partial<Record<Reason, number>> }
+export async function runTermsNotice(deps: TermsNoticeDeps, options: { dryRun: boolean; expect?: number }): Promise<TermsNoticeResult> {
   const skipped: Partial<Record<Reason, number>> = {};
   const skip = (reason: Reason) => { skipped[reason] = (skipped[reason] ?? 0) + 1; };
   const rows = await deps.audience();
@@ -55,6 +55,8 @@ export async function runTermsNotice(deps: TermsNoticeDeps, options: { dryRun: b
   });
   const base = { success: true as const, version: TERMS_VERSION, dryRun: options.dryRun, accounts: rows.length, eligible: eligible.length };
   if (options.dryRun) return { ...base, wouldSend: due.length, skipped };
+  // The approved number of recipients must still be exact; otherwise nothing is claimed or sent.
+  if (options.expect !== due.length) return { ...base, wouldSend: due.length, refused: "count_changed", sent: 0, failed: 0, skipped };
 
   let sent = 0, failed = 0;
   for (const person of due) {
@@ -77,17 +79,18 @@ export async function runTermsNotice(deps: TermsNoticeDeps, options: { dryRun: b
 }
 
 /** Dry run unless the body says otherwise, with the exact confirmation phrase. */
-export function termsNoticeOptions(text: string): { dryRun: boolean } | null {
+export function termsNoticeOptions(text: string): { dryRun: boolean; expect?: number } | null {
   const trimmed = text.slice(0, 4096).trim();
   if (!trimmed) return { dryRun: true };
   let body: unknown;
   try { body = JSON.parse(trimmed); } catch { return null; }
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const { dryRun, confirm, version } = body as Record<string, unknown>;
+  const { dryRun, confirm, version, expect } = body as Record<string, unknown>;
   if (version !== undefined && version !== TERMS_VERSION) return null;
   if (dryRun === undefined || dryRun === true) return { dryRun: true };
-  if (dryRun !== false || confirm !== CONFIRM_PHRASE) return null;
-  return { dryRun: false };
+  if (dryRun !== false || confirm !== CONFIRM_PHRASE || version !== TERMS_VERSION) return null;
+  if (typeof expect !== "number" || !Number.isInteger(expect) || expect < 1 || expect > 500) return null;
+  return { dryRun: false, expect };
 }
 
 export const SUBJECT = "Nya användarvillkor för Nolto från 23 januari 2027 / New Nolto terms from 23 January 2027";

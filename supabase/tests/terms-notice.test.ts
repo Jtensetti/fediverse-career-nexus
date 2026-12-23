@@ -44,22 +44,29 @@ Deno.test("a dry run counts the audience and sends nothing", async () => {
 
 Deno.test("each real mailbox gets one private email, and a second run sends none", async () => {
   const h = harness();
-  const first = await runTermsNotice(h.deps, { dryRun: false });
+  const first = await runTermsNotice(h.deps, { dryRun: false, expect: 2 });
   assertEquals([first.sent, first.failed], [2, 0]);
   assertEquals(h.sends, [{ to: "ada@real-mail.se", key: "terms-notice/2027-01-23/a" }, { to: "ben@real-mail.se", key: "terms-notice/2027-01-23/b" }]);
-  const second = await runTermsNotice(h.deps, { dryRun: false });
-  assertEquals([second.sent, second.skipped.already_sent], [0, 2]);
+  const second = await runTermsNotice(h.deps, { dryRun: false, expect: 2 });
+  assertEquals([second.sent, second.refused, second.skipped.already_sent], [0, "count_changed", 2]);
   assertEquals(h.sends.length, 2);
 });
 
 Deno.test("a failed delivery is retried at most three times and an interrupted one never", async () => {
   const h = harness(["ben@real-mail.se"]);
-  for (let i = 0; i < 5; i++) await runTermsNotice(h.deps, { dryRun: false });
+  await runTermsNotice(h.deps, { dryRun: false, expect: 2 });
+  for (let i = 0; i < 4; i++) await runTermsNotice(h.deps, { dryRun: false, expect: 1 });
   assertEquals(h.ledger.get("b"), { user_id: "b", email_hash: "h:ben@real-mail.se", state: "failed", attempts: 3 });
   h.ledger.get("a")!.state = "claimed";
-  const again = await runTermsNotice(h.deps, { dryRun: false });
-  assertEquals([again.sent, again.skipped.in_progress, again.skipped.attempts_exhausted], [0, 1, 1]);
+  const again = await runTermsNotice(h.deps, { dryRun: false, expect: 1 });
+  assertEquals([again.sent, again.refused, again.skipped.in_progress, again.skipped.attempts_exhausted], [0, "count_changed", 1, 1]);
   assertEquals(h.sends.length, 1);
+});
+
+Deno.test("a changed number of recipients is refused before anything is claimed or sent", async () => {
+  const h = harness();
+  const result = await runTermsNotice(h.deps, { dryRun: false, expect: 3 });
+  assertEquals([result.refused, result.sent, h.sends.length, h.ledger.size], ["count_changed", 0, 0, 0]);
 });
 
 Deno.test("sending needs the exact confirmation; everything else is a dry run or rejected", () => {
@@ -68,7 +75,9 @@ Deno.test("sending needs the exact confirmation; everything else is a dry run or
   assertEquals(termsNoticeOptions('{"dryRun":false}'), null);
   assertEquals(termsNoticeOptions('{"dryRun":false,"confirm":"yes"}'), null);
   assertEquals(termsNoticeOptions('{"dryRun":true,"version":"2026-09-22"}'), null);
-  assertEquals(termsNoticeOptions(JSON.stringify({ dryRun: false, confirm: CONFIRM_PHRASE })), { dryRun: false });
+  assertEquals(termsNoticeOptions(JSON.stringify({ dryRun: false, confirm: CONFIRM_PHRASE, version: "2027-01-23" })), null);
+  assertEquals(termsNoticeOptions(JSON.stringify({ dryRun: false, confirm: CONFIRM_PHRASE, expect: 18 })), null);
+  assertEquals(termsNoticeOptions(JSON.stringify({ dryRun: false, confirm: CONFIRM_PHRASE, version: "2027-01-23", expect: 18 })), { dryRun: false, expect: 18 });
 });
 
 Deno.test("the notice names the date, both pages, the contact and how to leave, in both languages", () => {
