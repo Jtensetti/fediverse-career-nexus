@@ -1,4 +1,5 @@
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
+import { HttpError, requestBody } from "../_shared/user-auth.ts";
 import { z } from "npm:zod@3.25.76";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
 
@@ -10,7 +11,7 @@ export const createConfirmHandler = (deps: ConfirmDeps = {}) => async (req: Requ
   if (req.method === "OPTIONS") return jsonResponse({});
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
   try {
-    const parsed = z.object({ token: z.string().uuid() }).safeParse(await req.json());
+    const parsed = z.object({ token: z.string().uuid() }).safeParse(await requestBody(req, 1024));
     if (!parsed.success) return jsonResponse({ error: "Invalid token" }, 422);
     const db = deps.db ? deps.db() : serviceClient();
     const { data, error } = await db.from("email_verification_tokens").select("id,user_id,expires_at,used_at")
@@ -26,6 +27,7 @@ export const createConfirmHandler = (deps: ConfirmDeps = {}) => async (req: Requ
     if (updateError) throw updateError;
     return jsonResponse({ success: true });
   } catch (error) {
+    if (error instanceof HttpError) return jsonResponse({ error: error.message }, error.status);
     console.error("Email confirmation failed", error);
     return jsonResponse({ error: "Email confirmation failed. Please retry." }, 500);
   }
