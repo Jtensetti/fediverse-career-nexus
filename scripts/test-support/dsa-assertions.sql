@@ -272,6 +272,12 @@ SELECT public.test_assert((SELECT r->>'failed' FROM o6)='1' AND (SELECT lifted_a
 DROP TRIGGER zz_dsa_test_block ON public.articles;
 CREATE TEMP TABLE o8 AS SELECT public.dsa_expire_restrictions() r;
 SELECT public.test_assert((SELECT moderation_status FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000002')='published','the next run lifts it once the fault is gone');
+SET test.uid='e1000000-0000-4000-8000-000000000005'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000005","aal":"aal1"}';
+SELECT public.dsa_my_appeal((SELECT id FROM f1),'affected','The article should never have been hidden');
+SET test.uid='e1000000-0000-4000-8000-000000000002'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000002","aal":"aal1"}';
+SELECT public.dsa_staff_decide((SELECT id FROM f1),'{"review_result":"upheld","facts":"The article insults a named person","explanation":"The first decision was right"}');
+SELECT public.test_assert((SELECT implementation FROM public.dsa_decisions WHERE case_id=(SELECT id FROM f1) AND level=2)='not_required'
+  AND (SELECT moderation_status FROM public.articles WHERE id='e4000000-0000-4000-8000-000000000002')='published','upholding a hide that has already ended hides nothing again');
 SET test.uid='e1000000-0000-4000-8000-000000000001'; SET test.jwt='{"session_id":"e2000000-0000-4000-8000-000000000001","aal":"aal1"}';
 -- Where the database cannot check, the record says so.
 CREATE TEMP TABLE a4 AS SELECT public.dsa_staff_open('{"explanation":"Job advert with unlawful requirement","affected_username":"dsa_affected"}') id;
