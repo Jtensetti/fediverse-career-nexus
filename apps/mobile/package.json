@@ -40,6 +40,12 @@
   "overrides": {
     "xcode": {
       "uuid": "11.1.1"
+    },
+    "@expo/cli": {
+      "zod": "4.6.7"
+    },
+    "react-native-svg": {
+      "css-select": "7.0.0"
     }
   }
 }

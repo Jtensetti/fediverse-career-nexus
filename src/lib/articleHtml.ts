@@ -9,6 +9,7 @@ export function articleHtml(html: string, backend: string): string {
     ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class'],
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) return '';
   for (const image of fragment.querySelectorAll('img')) {
     if (mediaCrossOrigin(image.getAttribute('src') ?? undefined, backend)) image.setAttribute('crossorigin', 'anonymous');
   }
