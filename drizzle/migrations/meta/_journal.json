@@ -85,6 +85,13 @@
       "when": 1798065279093,
       "tag": "0011_reply_reactions_readable",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798087305752,
+      "tag": "0012_reaction_notice_note",
+      "breakpoints": true
     }
   ]
 }

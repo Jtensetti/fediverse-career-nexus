@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.notify_local_reaction() IS 'Tells a local author once when a member reacts to their post or reply.';
