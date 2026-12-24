@@ -4292,6 +4292,31 @@ export type Database = {
         }
         Relationships: []
       }
+      remote_blocks: {
+        Row: {
+          activity_id: string
+          actor_url: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity_id: string
+          actor_url: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          activity_id?: string
+          actor_url?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       remote_instances: {
         Row: {
           created_at: string
@@ -4337,6 +4362,64 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      remote_poll_votes: {
+        Row: {
+          actor_url: string
+          created_at: string
+          option_index: number
+          poll_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_url: string
+          created_at?: string
+          option_index: number
+          poll_id: string
+        }
+        Update: {
+          actor_url?: string
+          created_at?: string
+          option_index?: number
+          poll_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remote_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "ap_objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remote_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "federated_feed"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remote_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "federated_posts_with_moderation"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remote_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "federation_public_objects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remote_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "mastodon_statuses"
+            referencedColumns: ["object_id"]
+          },
+        ]
       }
       reserved_company_slugs: {
         Row: {
@@ -5641,8 +5724,8 @@ export type Database = {
         Returns: boolean
       }
       cleanup_expired_actor_cache: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
+        Args: { p_dry_run?: boolean }
+        Returns: number
       }
       cleanup_expired_reset_codes: {
         Args: Record<PropertyKey, never>
@@ -5920,6 +6003,10 @@ export type Database = {
         }
         Returns: string
       }
+      find_remote_account: {
+        Args: { p_host: string; p_username: string }
+        Returns: string
+      }
       finish_content_deletion: {
         Args: { p_lease_id: string; p_request_id: string }
         Returns: undefined
@@ -5934,6 +6021,11 @@ export type Database = {
         Returns: boolean
       }
       finish_post_image_cleanup: { Args: { p_id: string }; Returns: undefined }
+      first_https_url: {
+        Args: { p_depth?: number; p_value: Json }
+        Returns: string
+      }
+      forget_remote_actor: { Args: { p_url: string }; Returns: undefined }
       generate_referral_code: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -6100,6 +6192,7 @@ export type Database = {
       get_post_replies: {
         Args: { max_replies?: number; post_id: string }
         Returns: {
+          actor_id: string
           actor_user_id: string
           actor_username: string
           company_id: string
@@ -6335,6 +6428,15 @@ export type Database = {
         Returns: boolean
       }
       moderation_object_text: { Args: { p_body: Json }; Returns: string }
+      notify_remote: {
+        Args: {
+          p_actor_url: string
+          p_local_actor_id?: string
+          p_object_id?: string
+          p_type: string
+        }
+        Returns: undefined
+      }
       pending_account_content: {
         Args: { p_limit?: number }
         Returns: {
@@ -6365,6 +6467,7 @@ export type Database = {
         Args: { p_actor_id: string; p_company_id: string }
         Returns: boolean
       }
+      published_count: { Args: { p_value: Json }; Returns: number }
       purge_expired_private_metadata: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -6404,6 +6507,10 @@ export type Database = {
         Args: { p_activity_id: string; p_actor_id: string; p_target_id: string }
         Returns: undefined
       }
+      record_remote_vote: {
+        Args: { p_actor_url: string; p_option: string; p_poll_id: string }
+        Returns: boolean
+      }
       register_message_keys: {
         Args: {
           p_fingerprint: string
@@ -6413,6 +6520,36 @@ export type Database = {
         }
         Returns: undefined
       }
+      remote_account_is_hidden: { Args: { p_url: string }; Returns: boolean }
+      remote_accounts: {
+        Args: { p_urls: string[] }
+        Returns: {
+          actor_url: string
+          avatar_url: string
+          header_url: string
+          host: string
+          name: string
+          profile_url: string
+          summary: string
+          username: string
+        }[]
+      }
+      remote_connections: {
+        Args: { p_followers: boolean; p_user_id: string }
+        Returns: {
+          actor_url: string
+          avatar_url: string
+          host: string
+          name: string
+          total: number
+          username: string
+        }[]
+      }
+      remote_username: {
+        Args: { p_document: Json; p_url: string }
+        Returns: string
+      }
+      reposted_id: { Args: { p_content: Json }; Returns: string }
       request_email_verification: {
         Args: { target_email: string }
         Returns: string
@@ -6544,6 +6681,7 @@ export type Database = {
         Args: { p_host: string; p_success: boolean }
         Returns: undefined
       }
+      url_host: { Args: { p_url: string }; Returns: string }
       valid_personal_feed_rules: { Args: { rules: Json }; Returns: boolean }
     }
     Enums: {
