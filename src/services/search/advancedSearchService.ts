@@ -48,7 +48,7 @@ export const advancedSearchService = {
 
     // Apply CV filters in addition to name, location and instance, not instead.
     if (filters.company?.trim()) {
-      const { data, error } = await supabase.from('experiences').select('user_id')
+      const { data, error } = await supabase.from('public_experiences').select('user_id')
         .ilike('company', `%${filters.company.trim()}%`);
       if (error) throw new Error('Company search failed');
       const userIds = [...new Set((data || []).map(row => row.user_id))];
@@ -56,7 +56,7 @@ export const advancedSearchService = {
       query = query.in('id', userIds);
     }
     if (filters.institution?.trim()) {
-      const { data, error } = await supabase.from('education').select('user_id')
+      const { data, error } = await supabase.from('public_education').select('user_id')
         .ilike('institution', `%${filters.institution.trim()}%`);
       if (error) throw new Error('Education search failed');
       const userIds = [...new Set((data || []).map(row => row.user_id))];
@@ -95,53 +95,5 @@ export const advancedSearchService = {
       locations: uniqueLocations as string[],
       instances: ['local', ...uniqueInstances] as string[],
     };
-  },
-
-  async searchByCompany(company: string, limit = 20): Promise<AdvancedProfileResult[]> {
-    if (!company || company.trim().length < 1) return [];
-    
-    // Search experiences table then join with profiles
-    const { data: experiences, error: experienceError } = await supabase
-      .from('experiences')
-      .select('user_id')
-      .ilike('company', `%${company.trim()}%`)
-      .limit(limit);
-    
-    if (experienceError) throw new Error('Company search failed');
-    if (!experiences || experiences.length === 0) return [];
-    
-    const userIds = [...new Set(experiences.map(e => e.user_id))];
-    
-    const { data: profiles, error: profileError } = await supabase
-      .from('public_profiles')
-      .select('id, username, fullname, headline, avatar_url, location, home_instance')
-      .in('id', userIds);
-    
-    if (profileError) throw new Error('Profile search failed');
-    return (profiles || []).filter(hasRecordId);
-  },
-
-  async searchByInstitution(institution: string, limit = 20): Promise<AdvancedProfileResult[]> {
-    if (!institution || institution.trim().length < 1) return [];
-    
-    // Search education table then join with profiles
-    const { data: education, error: educationError } = await supabase
-      .from('education')
-      .select('user_id')
-      .ilike('institution', `%${institution.trim()}%`)
-      .limit(limit);
-    
-    if (educationError) throw new Error('Education search failed');
-    if (!education || education.length === 0) return [];
-    
-    const userIds = [...new Set(education.map(e => e.user_id))];
-    
-    const { data: profiles, error: profileError } = await supabase
-      .from('public_profiles')
-      .select('id, username, fullname, headline, avatar_url, location, home_instance')
-      .in('id', userIds);
-    
-    if (profileError) throw new Error('Profile search failed');
-    return (profiles || []).filter(hasRecordId);
   },
 };

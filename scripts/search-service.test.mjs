@@ -75,8 +75,8 @@ test('a failed source is distinguishable from an empty result and preserves succ
 
 test('advanced search combines profile terms, location, server, employer and education', async () => {
   reset();
-  responses.experiences = { data: [{ user_id: 'matching-user' }, { user_id: 'other-user' }] };
-  responses.education = { data: [{ user_id: 'matching-user' }] };
+  responses.public_experiences = { data: [{ user_id: 'matching-user' }, { user_id: 'other-user' }] };
+  responses.public_education = { data: [{ user_id: 'matching-user' }] };
   responses.public_profiles = { data: [{ id: 'matching-user', username: 'asa_neil' }] };
   const result = await advancedSearchService.searchPeople({ query: 'Åsa Neil', location: 'Lund', homeInstance: 'local', company: 'Acme', institution: 'School' });
   const url = request('public_profiles');
@@ -94,7 +94,7 @@ test('profile and CV query failures propagate instead of looking like no matches
   await assert.rejects(() => advancedSearchService.searchPeople({ query: 'person' }), /Profile search failed/);
   await assert.rejects(() => searchService.searchProfiles('person'), /Profile search failed/);
   reset();
-  responses.experiences = { status: 400, data: { message: 'Private provider diagnostic' } };
+  responses.public_experiences = { status: 400, data: { message: 'Private provider diagnostic' } };
   await assert.rejects(() => advancedSearchService.searchPeople({ company: 'Acme' }), /Company search failed/);
 });
 

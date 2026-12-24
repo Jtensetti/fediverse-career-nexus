@@ -1,3 +1,5 @@
+import { hasRecordId } from "@/lib/records";
+import { profileSearchFilter } from "@/lib/searchQuery";
 import { userFacingErrorMessage } from '@/lib/userFacingError';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,17 +46,18 @@ export default function AddRoleForm({ companyId, onRoleAdded }: AddRoleFormProps
   const [adding, setAdding] = useState(false);
 
   const handleSearch = async () => {
-    if (!searchQuery.trim() || searchQuery.trim().length < 2) return;
+    const filter = profileSearchFilter(searchQuery);
+    if (!filter || searchQuery.trim().length < 2) return;
     setSearching(true);
     try {
       const { data, error } = await supabase
-        .from("profiles")
+        .from("public_profiles")
         .select("id, fullname, username, avatar_url")
-        .or(`username.ilike.%${searchQuery}%,fullname.ilike.%${searchQuery}%`)
+        .or(filter)
         .limit(5);
 
       if (error) throw error;
-      setResults(data || []);
+      setResults((data || []).filter(hasRecordId));
     } catch {
       toast.error(t("companyAdmin.searchFailed", "Failed to search users"));
     } finally {

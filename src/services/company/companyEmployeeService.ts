@@ -1,3 +1,4 @@
+import { hasRecordId } from "@/lib/records";
 import { supabase } from "@/lib/supabase";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -19,10 +20,10 @@ export interface EmployeeWithProfile extends CompanyEmployee {
 async function withProfiles(employees: CompanyEmployee[]): Promise<EmployeeWithProfile[]> {
   if (!employees.length) return [];
   const { data: profiles } = await supabase
-    .from("profiles")
+    .from("public_profiles")
     .select("id, fullname, avatar_url, headline, username")
     .in("id", employees.map(employee => employee.user_id));
-  const profileMap = new Map(profiles?.map(profile => [profile.id, profile]));
+  const profileMap = new Map(profiles?.filter(hasRecordId).map(profile => [profile.id, profile]));
   return employees.map(employee => ({ ...employee, profile: profileMap.get(employee.user_id) || null }));
 }
 

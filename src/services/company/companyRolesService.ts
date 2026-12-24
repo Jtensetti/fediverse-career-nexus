@@ -1,3 +1,4 @@
+import { hasRecordId } from "@/lib/records";
 import { supabase } from "@/lib/supabase";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -68,11 +69,11 @@ export async function getCompanyRoles(companyId: string): Promise<CompanyRoleWit
   if (data && data.length > 0) {
     const userIds = [...new Set(data.map((r) => r.user_id))];
     const { data: profiles } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, fullname, avatar_url, username')
       .in('id', userIds);
 
-    const profileMap = new Map(profiles?.map((p) => [p.id, p]) || []);
+    const profileMap = new Map(profiles?.filter(hasRecordId).map((p) => [p.id, p]));
     return data.map((role) => ({
       ...role,
       profile: profileMap.get(role.user_id) || null,

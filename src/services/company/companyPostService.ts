@@ -120,12 +120,6 @@ export async function createCompanyPost(postData: CreateCompanyPostData): Promis
       return null;
     }
 
-    // Update company's last_post_at
-    await supabase
-      .from('companies')
-      .update({ last_post_at: new Date().toISOString() })
-      .eq('id', postData.companyId);
-
     notifyPublication(post.moderation_status, tx('reviewUI.postCreated'));
     return post.id;
 

@@ -37,7 +37,7 @@ export async function getCompanyAuditLog(
   if (data && data.length > 0) {
     const actorIds = [...new Set(data.map((e) => e.actor_user_id))];
     const { data: profiles } = await supabase
-      .from("profiles")
+      .from("public_profiles")
       .select("id, fullname, avatar_url, username")
       .in("id", actorIds);
 

@@ -1,3 +1,4 @@
+import { hasRecordId } from "@/lib/records";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import i18n from "@/i18n";
@@ -119,10 +120,11 @@ export interface Skill {
 /** The parts of a profile kept in their own tables, fetched at the same time. */
 async function profileDetails(userId: string) {
   const [experience, education, skills, settings, connections] = await Promise.all([
-    supabase.from("experiences").select("*").eq("user_id", userId)
+    // The views let each visitor see what the member's privacy choices allow; the tables only ever show one's own rows.
+    supabase.from("public_experiences").select("*").eq("user_id", userId)
       .order("is_current_role", { ascending: false })
       .order("start_date", { ascending: false, nullsFirst: false }),
-    supabase.from("education").select("*").eq("user_id", userId),
+    supabase.from("public_education").select("*").eq("user_id", userId),
     supabase.from("skills").select("*").eq("user_id", userId),
     // A member without saved settings has no row; that is not an error.
     supabase.from("user_settings").select("show_network_connections").eq("user_id", userId).maybeSingle(),
@@ -134,10 +136,10 @@ async function profileDetails(userId: string) {
   return {
     showNetwork: settings.data?.show_network_connections ?? true,
     connections: connections.count || 0,
-    experience: (experience.data || []).map((exp) => ({
+    experience: (experience.data || []).filter(hasRecordId).map((exp) => ({
       id: exp.id,
-      title: exp.title,
-      company: exp.company,
+      title: exp.title ?? "",
+      company: exp.company ?? "",
       isCurrentRole: exp.is_current_role ?? false,
       startDate: exp.start_date || undefined,
       endDate: exp.end_date || undefined,
@@ -145,10 +147,10 @@ async function profileDetails(userId: string) {
       description: exp.description || undefined,
       isVerified: exp.verification_status === "verified",
     })),
-    education: (education.data || []).map((edu) => ({
+    education: (education.data || []).filter(hasRecordId).map((edu) => ({
       id: edu.id,
-      institution: edu.institution,
-      degree: edu.degree,
+      institution: edu.institution ?? "",
+      degree: edu.degree ?? "",
       field: edu.field || undefined,
       startYear: edu.start_year ?? undefined,
       endYear: edu.end_year ?? undefined,
