@@ -29,16 +29,18 @@ export async function statuses(rows: StatusRow[], db: Db, grant?: Grant) {
   if (!rows.length) return [];
   const publicDb = publicClient();
   const ids = rows.map(row => row.object_id);
-  const [{ data: actorRows, error: actorError }, counts, { data: links, error: linkError }] = await Promise.all([
+  const [{ data: actorRows, error: actorError }, counts, { data: links, error: linkError }, boosts] = await Promise.all([
     publicDb.from('mastodon_accounts').select('*').in('id',[...new Set(rows.map(row => row.account_id))]),
     rpc<{ object_id: string; favourites_count: number; replies_count: number }[]>(publicDb,'mastodon_status_counts',{ p_ids: ids }),
     publicDb.from('federation_reply_links').select('reply_id,parent_id').in('reply_id',ids),
+    rpc<{ post_id: string; boost_count: number }[]>(publicDb,'get_batch_boost_counts',{ post_ids: ids }),
   ]);
   if (actorError) throw actorError;
   if (linkError) throw linkError;
   const renderedAccounts = await accounts(actorRows as AccountRow[]);
   const actorMap = new Map(renderedAccounts.map(row => [row.id,row]));
   const countMap = new Map(counts.map(row => [row.object_id,row]));
+  const boostMap = new Map(boosts.map(row => [row.post_id,Number(row.boost_count)]));
   const parentMap = new Map<string,string>((links || []).map(row => [row.reply_id,row.parent_id]));
   for (const row of rows) {
     const parent = noteBody(row).inReplyTo;
@@ -75,7 +77,7 @@ export async function statuses(rows: StatusRow[], db: Db, grant?: Grant) {
       created_at: row.published_at || row.created_at, edited_at: row.updated_at !== row.created_at ? row.updated_at : null, account,
       content: safeHtml(body.content,remote), visibility: 'public', sensitive: body.sensitive === true || !!row.content_warning, spoiler_text: row.content_warning || (typeof body.summary === 'string' ? body.summary : ''),
       in_reply_to_id: parent?.id || null, in_reply_to_account_id: parent?.account_id || null, media_attachments: media,
-      mentions: [], tags: [], emojis: [], reblogs_count: 0, favourites_count: Number(counts?.favourites_count || 0), replies_count: Number(counts?.replies_count || 0),
+      mentions: [], tags: [], emojis: [], reblogs_count: boostMap.get(row.object_id) || 0, favourites_count: Number(counts?.favourites_count || 0), replies_count: Number(counts?.replies_count || 0),
       reblog: null, poll: null, card: null, language: typeof body.language === 'string' ? body.language : null,
       text: typeof body.content === 'string' ? body.content : '', favourited: ownFavourites.has(row.object_id), reblogged: false, muted: false, bookmarked: false,
       application: null, ...(row.moderation_status && row.moderation_status !== 'published' ? { nolto_moderation_status: row.moderation_status } : {}) }];
@@ -88,10 +90,11 @@ export async function relationships(rows: AccountRow[], db: Db, grant: Grant) {
   const local = localUsers.length ? await db.from('author_follows').select('author_id,follower_id').or('follower_id.eq.'+ownUser+',author_id.eq.'+ownUser).in('author_id',[ownUser,...localUsers]).in('follower_id',[ownUser,...localUsers]) : { data: [], error: null };
   const remote = remoteUrls.length ? await db.from('outgoing_follows').select('remote_actor_url,status').eq('local_actor_id',grant.actor_id).in('remote_actor_url',remoteUrls) : { data: [], error: null };
   const incoming = remoteUrls.length ? await db.from('actor_followers').select('follower_actor_url,status').eq('local_actor_id',grant.actor_id).in('follower_actor_url',remoteUrls) : { data: [], error: null };
+  const remoteBlocks = remoteUrls.length ? await db.from('remote_blocks').select('actor_url').eq('user_id',ownUser).in('actor_url',remoteUrls) : { data: [], error: null };
   const blocked = localUsers.length ? await db.from('user_blocks').select('blocked_user_id,blocker_id').or('blocker_id.eq.'+ownUser+',blocked_user_id.eq.'+ownUser).in('blocker_id',[ownUser,...localUsers]).in('blocked_user_id',[ownUser,...localUsers]) : { data: [], error: null };
-  for (const result of [local,remote,incoming,blocked]) if (result.error) throw result.error;
+  for (const result of [local,remote,incoming,blocked,remoteBlocks]) if (result.error) throw result.error;
   return rows.map(row => ({ id: row.id, following: row.is_remote ? !!remote.data?.some(f => f.remote_actor_url === row.remote_actor_url && f.status === 'accepted') : !!local.data?.some(f => f.follower_id === ownUser && f.author_id === row.user_id),
     showing_reblogs: true, notifying: false, languages: [], followed_by: row.is_remote ? !!incoming.data?.some(f => f.follower_actor_url === row.remote_actor_url && f.status === 'accepted') : !!local.data?.some(f => f.author_id === ownUser && f.follower_id === row.user_id),
-    blocking: !!blocked.data?.some(b => b.blocker_id === ownUser && b.blocked_user_id === row.user_id), blocked_by: !!blocked.data?.some(b => b.blocked_user_id === ownUser && b.blocker_id === row.user_id),
+    blocking: row.is_remote ? !!remoteBlocks.data?.some(b => b.actor_url === row.remote_actor_url) : !!blocked.data?.some(b => b.blocker_id === ownUser && b.blocked_user_id === row.user_id), blocked_by: !!blocked.data?.some(b => b.blocked_user_id === ownUser && b.blocker_id === row.user_id),
     muting: false, muting_notifications: false, requested: !!remote.data?.some(f => f.remote_actor_url === row.remote_actor_url && f.status === 'pending'), requested_by: false, domain_blocking: false, endorsed: false, note: '' }));
 }

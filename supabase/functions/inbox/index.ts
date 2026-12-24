@@ -1,23 +1,24 @@
-import { linkRemoteReply, localObjectId, resolveKnownObject } from '../_shared/federated-interactions.ts';
+import { linkRemoteReply, localObjectId, resolveKnownObject, votedPoll } from '../_shared/federated-interactions.ts';
 import { buildActivityId, buildActorUrl, functionPath, isLocalUrl } from '../_shared/federation-urls.ts';
 import { fetchActorAs, fetchPublicKey, verifySignature } from '../_shared/http-signature.ts';
 import { jsonResponse, serviceClient } from '../_shared/local-actor.ts';
 import { CONTEXT, PUBLIC } from '../_shared/local-content.ts';
 import { outboundBudget, requestAddress } from '../_shared/outbound-budget.ts';
-import { cacheRemoteActor, remoteActorId } from '../_shared/remote-actors.ts';
-import { readBody } from '../_shared/remote-fetch.ts';
+import { cacheRemoteActor, enqueue, remoteActorId } from '../_shared/remote-actors.ts';
+import { importRemotePost, OBJECT_TYPES, publishedAt, rememberActor } from '../_shared/remote-content.ts';
+import { readBody, remoteFetch } from '../_shared/remote-fetch.ts';
 import { HttpError, postHandler } from '../_shared/user-auth.ts';
 
 const db = serviceClient();
 const MAX_BYTES = 1024 * 1024;
-const OBJECT_TYPES = ['Note', 'Article', 'Question'];
 const ACTOR_TYPES = ['Person', 'Service', 'Application', 'Organization', 'Group'];
 // Large servers are only flagged for moderators, never auto-blocked.
 const PROTECTED_HOSTS = new Set(['mastodon.social', 'mastodon.online', 'mstdn.social', 'fosstodon.org', 'hachyderm.io', 'infosec.exchange', 'mas.to', 'mastodon.world', 'social.vivaldi.net', 'threads.net', 'bsky.brid.gy', 'pixelfed.social', 'lemmy.world']);
 
 // deno-lint-ignore no-explicit-any
 type Activity = { id: string; type: string; actor: string } & Record<string, any>;
-type Handler = (activity: Activity, recipientId: string) => Promise<void>;
+/** No recipient: the sender changes or withdraws something of its own that is stored here. */
+type Handler = (activity: Activity, recipientId: string | null) => Promise<void>;
 
 const check = <T extends { error: unknown }>(result: T): T => { if (result.error) throw result.error; return result; };
 const idOf = (value: unknown): string | undefined => {
@@ -50,7 +51,7 @@ async function sharedRecipient(activity: Activity): Promise<string | null> {
   const answer = ['Accept', 'Reject'].includes(activity.type);
   const audience = strings(
     ['Follow', 'Block', 'Flag'].includes(activity.type) ? [activity.object].flat().map(idOf) : undefined,
-    answer ? activity.object?.actor : undefined, activity.to, activity.cc);
+    answer ? activity.object?.actor : undefined, activity.type === 'Undo' ? idOf(activity.object?.object) : undefined, activity.to, activity.cc);
   const names = audience.filter(isLocalUrl).map(address => address.match(/\/functions\/v1\/actor\/([^/?#]+)/)?.[1])
     .filter((name): name is string => !!name).slice(0, 50);
   if (names.length) {
@@ -58,6 +59,13 @@ async function sharedRecipient(activity: Activity): Promise<string | null> {
     const known = new Map((data || []).map(actor => [actor.preferred_username, actor.id]));
     const name = names.find(name => known.has(name));
     if (name) return known.get(name);
+  }
+  // A like or a repost may name nothing but the post.
+  const postId = ['Like', 'Announce', 'Undo'].includes(activity.type)
+    ? strings(idOf(activity.object), idOf(activity.object?.object)).map(localObjectId).find(id => id) : null;
+  if (postId) {
+    const { data } = check(await db.from('ap_objects').select('attributed_to').eq('id', postId).maybeSingle());
+    if (data?.attributed_to) return data.attributed_to;
   }
   const follows = () => db.from('outgoing_follows').select('local_actor_id').eq('remote_actor_url', activity.actor);
   if (answer) {
@@ -74,16 +82,24 @@ async function isBlocked(table: 'blocked_domains' | 'blocked_actors', column: st
   return data?.status === 'blocked';
 }
 
-const audit = async (activity: Activity, recipientId: string, fields: Record<string, unknown> = {}) => {
+const audit = async (activity: Activity, recipientId: string | null, fields: Record<string, unknown> = {}) => {
+  if (!recipientId) return;
   check(await db.from('inbox_items').insert({ recipient_id: recipientId, sender: activity.actor, activity_type: activity.type, content: activity, ...fields }));
 };
 
-async function enqueue(actorId: string, activity: Record<string, unknown>) {
-  const { data: partition } = check(await db.rpc('actor_id_to_partition_key', { actor_uuid: actorId }));
-  check(await db.from('federation_queue_partitioned').insert({ actor_id: actorId, activity, status: 'pending', partition_key: partition }));
+/** Tells the members concerned. The database leaves out repeats, blocks and unpublished posts. */
+const notify = async (activity: Activity, type: 'follow' | 'like' | 'boost' | 'create', target: { p_object_id?: string; p_local_actor_id?: string }) => {
+  check(await db.rpc('notify_remote', { p_actor_url: activity.actor, p_type: type, ...target }));
+};
+
+/** The post or reaction is stored in any case; a missing display name is no reason to have it redelivered. */
+async function rememberSender(activity: Activity, recipientId: string | null) {
+  try { await rememberActor(db, activity.actor, recipientId); }
+  catch { console.warn('Could not cache the remote author'); }
 }
 
-async function localActor(id: string) {
+async function localActor(id: string | null) {
+  if (!id) throw new HttpError(400, 'The activity names no account here');
   const { data, error } = await db.from('actors').select('user_id,preferred_username,manually_approves_followers').eq('id', id).single();
   if (error) throw error;
   return data;
@@ -93,7 +109,13 @@ const follow: Handler = async (activity, recipientId) => {
   const actor = await localActor(recipientId);
   const actorUrl = buildActorUrl(actor.preferred_username);
   if (idOf(activity.object) !== actorUrl) throw new HttpError(400, 'Follow target mismatch');
-  await cacheRemoteActor(db, activity.actor, await fetchActorAs(recipientId, activity.actor));
+  const answer = (type: 'Accept' | 'Reject') => enqueue(db, recipientId!, {
+    '@context': CONTEXT, type, id: buildActivityId(), actor: actorUrl,
+    to: activity.actor, object: activity, published: new Date().toISOString(),
+  });
+  await cacheRemoteActor(db, activity.actor, await fetchActorAs(recipientId!, activity.actor));
+  const { data: blocked } = check(await db.from('remote_blocks').select('id').eq('user_id', actor.user_id).eq('actor_url', activity.actor).maybeSingle());
+  if (blocked) return await answer('Reject');
   check(await db.from('actor_followers').upsert({
     local_actor_id: recipientId, follower_actor_url: activity.actor, follow_activity_id: activity.id,
     status: actor.manually_approves_followers ? 'pending' : 'accepted',
@@ -105,10 +127,8 @@ const follow: Handler = async (activity, recipientId) => {
     }));
     return;
   }
-  await enqueue(recipientId, {
-    '@context': CONTEXT, type: 'Accept', id: buildActivityId(), actor: actorUrl,
-    to: activity.actor, object: activity, published: new Date().toISOString(),
-  });
+  await answer('Accept');
+  await notify(activity, 'follow', { p_local_actor_id: recipientId! });
 };
 
 const settleFollow = (status: 'accepted' | 'rejected'): Handler => async (activity, recipientId) => {
@@ -134,26 +154,21 @@ const undo: Handler = async (activity, recipientId) => {
 const create: Handler = async (activity, recipientId) => {
   const { object } = activity;
   if (!object) throw new HttpError(400, 'Create activity missing object');
+  const pollId = votedPoll(object);
+  if (pollId) return void check(await db.rpc('record_remote_vote', { p_poll_id: pollId, p_actor_url: activity.actor, p_option: object.name }));
   await audit(activity, recipientId, { object_type: object.type });
   if (!OBJECT_TYPES.includes(object.type)) return;
+  await rememberSender(activity, recipientId);
   const authorId = await remoteActorId(db, activity.actor);
-  const { data: created } = check(await db.from('ap_objects').upsert({
+  check(await db.from('ap_objects').upsert({
     remote_object_id: object.id, type: object.type, content: object, attributed_to: authorId,
-    published_at: object.published || activity.published || new Date().toISOString(), content_warning: object.summary || null,
-  }, { onConflict: 'remote_object_id', ignoreDuplicates: true }).select('id,attributed_to,content').maybeSingle());
-  if (object.inReplyTo) {
-    const saved = created || await resolveKnownObject(db, object.id);
-    if (saved) {
-      if (saved.attributed_to !== authorId) throw new HttpError(403, 'Object ownership mismatch');
-      await linkRemoteReply(db, saved.id, saved.content?.inReplyTo);
-    }
-  }
-  const { data: cached } = check(await db.from('remote_actors_cache').select('id').eq('actor_url', activity.actor).maybeSingle());
-  if (!cached) {
-    // The post is already stored; a missing display name is no reason to have it redelivered.
-    try { await cacheRemoteActor(db, activity.actor, await fetchActorAs(recipientId, activity.actor)); }
-    catch { console.warn('Could not cache the remote author'); }
-  }
+    published_at: publishedAt(object.published || activity.published), content_warning: object.summary || null,
+  }, { onConflict: 'remote_object_id', ignoreDuplicates: true }));
+  const saved = await resolveKnownObject(db, object.id);
+  if (!saved) return;
+  if (saved.attributed_to !== authorId) throw new HttpError(403, 'Object ownership mismatch');
+  if (object.inReplyTo) await linkRemoteReply(db, saved.id, object.inReplyTo);
+  await notify(activity, 'create', { p_object_id: saved.id });
 };
 
 /** Stored under the id that the sender chose, so it must be the sender's own. */
@@ -164,7 +179,9 @@ const like: Handler = async (activity, recipientId) => {
   await audit(activity, recipientId, { object_type: 'Note' });
   const target = await resolveKnownObject(db, objectUrl);
   if (!target || target.deleted_at || target.moderation_status !== 'published') return;
+  await rememberSender(activity, recipientId);
   check(await db.rpc('record_remote_like', { p_activity_id: activity.id, p_actor_id: await remoteActorId(db, activity.actor), p_target_id: target.id }));
+  await notify(activity, 'like', { p_object_id: target.id });
 };
 
 const announce: Handler = async (activity, recipientId) => {
@@ -172,15 +189,26 @@ const announce: Handler = async (activity, recipientId) => {
   if (!objectUrl) throw new HttpError(400, 'Announce activity missing object reference');
   requireSameOrigin(activity.id, activity);
   await audit(activity, recipientId, { object_type: 'Note' });
-  // Boost counts read object.id as a local row id, so a remote address must stay a plain string.
+  // A repost for the sender's followers only is not ours to show to everyone.
+  if (!strings(activity.to, activity.cc).includes(PUBLIC)) return;
+  let target;
+  try { target = await importRemotePost(db, objectUrl, recipientId); }
+  catch { console.warn('Could not read the reposted post'); }
+  // Without the post there is nothing to show or count.
+  if (!target || target.deleted_at || target.moderation_status !== 'published') return;
+  await rememberSender(activity, recipientId);
+  // The feed, the counters and the address index all find the post by its row id.
   check(await db.from('ap_objects').upsert({ remote_object_id: activity.id, type: 'Announce',
-    attributed_to: await remoteActorId(db, activity.actor), content: { ...activity, object: objectUrl } },
+    attributed_to: await remoteActorId(db, activity.actor), published_at: publishedAt(activity.published),
+    content: { id: activity.id, type: 'Announce', actor: activity.actor, to: activity.to, cc: activity.cc, object: { id: target.id } } },
   { onConflict: 'remote_object_id', ignoreDuplicates: true }));
+  await notify(activity, 'boost', { p_object_id: target.id });
 };
 
 const remove: Handler = async (activity, recipientId) => {
   const objectUrl = idOf(activity.object);
   if (!objectUrl) throw new HttpError(400, 'Delete activity missing object reference');
+  if (objectUrl === activity.actor) return void check(await db.rpc('forget_remote_actor', { p_url: activity.actor }));
   const now = new Date().toISOString();
   check(await db.from('ap_objects').update({ type: 'Tombstone', content: { id: objectUrl, type: 'Tombstone', deleted: now } })
     .eq('remote_object_id', objectUrl).eq('attributed_to', await remoteActorId(db, activity.actor)));
@@ -196,7 +224,7 @@ const update: Handler = async (activity, recipientId) => {
     if (object.id !== activity.actor) throw new HttpError(403, 'Actor update ownership mismatch');
     await cacheRemoteActor(db, activity.actor, object);
   } else if (typeof object === 'object' && object.id) {
-    check(await db.from('ap_objects').update({ content: object })
+    check(await db.from('ap_objects').update({ content: object, content_warning: object.summary || null })
       .eq('remote_object_id', object.id).eq('attributed_to', await remoteActorId(db, activity.actor)));
   }
 };
@@ -206,7 +234,7 @@ const move: Handler = async (activity, recipientId) => {
   const oldUrl = activity.actor, newUrl = idOf(activity.target);
   if (idOf(activity.object) !== oldUrl || !newUrl) throw new HttpError(400, 'Move must name the sender and a new account');
   await audit(activity, recipientId, { object_type: 'Person' });
-  const newAccount = await fetchActorAs(recipientId, newUrl);
+  const newAccount = await fetchActorAs(recipientId!, newUrl);
   if (![newAccount.alsoKnownAs].flat().includes(oldUrl)) return;
   await cacheRemoteActor(db, newUrl, newAccount);
 
@@ -220,7 +248,7 @@ const move: Handler = async (activity, recipientId) => {
       { local_actor_id, remote_actor_url: newUrl, follow_activity_id: id, status: 'pending' },
       { onConflict: 'local_actor_id,remote_actor_url', ignoreDuplicates: true }).select('id'));
     if (!added?.length) continue;
-    await enqueue(local_actor_id, { '@context': CONTEXT, type: 'Follow', id, actor: buildActorUrl(follower.preferred_username), object: newUrl, to: [newUrl] });
+    await enqueue(db, local_actor_id, { '@context': CONTEXT, type: 'Follow', id, actor: buildActorUrl(follower.preferred_username), object: newUrl, to: [newUrl] });
     if (follower.user_id) check(await db.from('notifications').insert({
       type: 'account_moved', recipient_id: follower.user_id, object_id: oldUrl, object_type: 'actor',
       content: `${oldUrl} has moved to ${newUrl} — we re-followed automatically`, read: false,
@@ -267,15 +295,22 @@ async function readActivity(req: Request): Promise<{ activity: Activity; body: s
   return { activity, body };
 }
 
-/** Posts must be public and belong to the actor that signed the delivery. */
+/** Posts must be public, unlike votes, and both must belong to the actor that signed the delivery. */
 function requirePublicOwnedObject(activity: Activity) {
   const { object } = activity;
   if (!['Create', 'Update'].includes(activity.type) || !OBJECT_TYPES.includes(object?.type)) return;
-  if (!strings(activity.to, activity.cc, object.to, object.cc).includes(PUBLIC)) {
+  if (!votedPoll(object) && !strings(activity.to, activity.cc, object.to, object.cc).includes(PUBLIC)) {
     throw new HttpError(422, 'Private and followers-only federation posts are not supported');
   }
   if (typeof object.id !== 'string' || object.attributedTo !== activity.actor) throw new HttpError(403, 'Object ownership does not match the sender');
   requireSameOrigin(object.id, activity);
+}
+
+/** A deleted account can no longer show its key, so its server is asked instead: 410 means gone for good. */
+async function isGone(actorUrl: string) {
+  const response = await remoteFetch(actorUrl, { headers: { Accept: 'application/activity+json' } });
+  await response.body?.cancel();
+  return response.status === 410;
 }
 
 Deno.serve(postHandler(async req => {
@@ -286,6 +321,16 @@ Deno.serve(postHandler(async req => {
 
   const named = path.length ? await namedRecipient(path[0]) : null;
   const { activity, body } = await readActivity(req);
+  const { data: known } = check(await db.from('actors').select('id').eq('remote_actor_url', activity.actor).eq('is_remote', true).maybeSingle());
+  if (activity.type === 'Delete' && idOf(activity.object) === activity.actor) {
+    // Large servers tell everyone about every deleted account; most of them were never seen here.
+    const { data: cached } = check(await db.from('remote_actors_cache').select('id').eq('actor_url', activity.actor).maybeSingle());
+    if (!known && !cached) return jsonResponse({ success: true, note: 'unknown account' }, 202);
+    if (await isGone(activity.actor).catch(() => false)) {
+      check(await db.rpc('forget_remote_actor', { p_url: activity.actor }));
+      return jsonResponse({ success: true }, 202);
+    }
+  }
   // The concerned local actor also signs the key lookup, for servers that answer only signed requests.
   const localRecipient = named ?? await sharedRecipient(activity);
   // Ownership is exact, not merely a matching hostname (two users share one host).
@@ -308,13 +353,14 @@ Deno.serve(postHandler(async req => {
   if (received) return jsonResponse({ success: true }, 202);
 
   const recipientId = activity.type === 'Flag' ? named : localRecipient;
-  if (!recipientId && activity.type !== 'Flag') return jsonResponse({ success: true, note: 'no local recipient' }, 202);
+  const ownContent = !!known && ['Update', 'Delete', 'Undo'].includes(activity.type);
+  if (!recipientId && activity.type !== 'Flag' && !ownContent) return jsonResponse({ success: true, note: 'no local recipient' }, 202);
   requirePublicOwnedObject(activity);
 
-  // Members can read activities stored under their own actor, so a report is stored without one.
-  check(await db.from('activities').insert({ actor_id: activity.type === 'Flag' ? null : recipientId, type: activity.type, payload: activity }));
+  // Members can read activities stored under their own actor, so a report is stored without one, and a vote, which is secret, not at all.
+  if (activity.type !== 'Create' || !votedPoll(activity.object)) check(await db.from('activities').insert({ actor_id: activity.type === 'Flag' ? null : recipientId, type: activity.type, payload: activity }));
   // Unsupported activities are kept for future reference.
-  await (HANDLERS[activity.type] ?? audit)(activity, recipientId ?? '');
+  await (HANDLERS[activity.type] ?? audit)(activity, recipientId ?? null);
   check(await db.from('federation_receipts').upsert({ activity_id: activity.id, actor_url: activity.actor }));
   return jsonResponse({ success: true }, 202);
 }));

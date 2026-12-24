@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Globe, Repeat } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { getNoltoInstanceDomain } from "@/lib/federation";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
@@ -27,7 +28,7 @@ interface QuoteRepostDialogProps {
     publishedAt?: string;
     isRemote?: boolean;
   };
-  onSuccess?: () => void;
+  onSuccess?: (withComment: boolean) => void;
 }
 
 interface UserProfile {
@@ -72,7 +73,8 @@ export default function QuoteRepostDialog({
     try {
       const actor = await getOrCreateLocalActor(user.id);
 
-      const quoteRepostActivity = {
+      const published = new Date().toISOString();
+      const repost = {
         type: 'Announce',
         actor: {
           id: actor.id,
@@ -80,18 +82,11 @@ export default function QuoteRepostDialog({
           name: profile?.fullname || profile?.username || actor.preferred_username
         },
         content: content.trim() || null,
-        object: {
-          id: originalPost.id,
-          type: 'Note',
-          content: originalPost.content,
-          attributedTo: {
-            name: originalPost.authorName,
-            preferredUsername: originalPost.authorUsername,
-            icon: originalPost.authorAvatar ? { url: originalPost.authorAvatar } : null
-          },
-          published: originalPost.publishedAt
-        },
-        published: new Date().toISOString(),
+        // A pointer only: edits and removals of the original must always show.
+        object: { id: originalPost.id },
+        to: ['https://www.w3.org/ns/activitystreams#Public'],
+        cc: [`https://${getNoltoInstanceDomain()}/functions/v1/followers/${actor.preferred_username}`],
+        published,
         isQuoteRepost: true
       };
 
@@ -99,9 +94,9 @@ export default function QuoteRepostDialog({
         .from('ap_objects')
         .insert({
           type: 'Announce',
-          content: quoteRepostActivity,
+          content: repost,
           attributed_to: actor.id,
-          published_at: new Date().toISOString()
+          published_at: published
         });
 
       if (error) throw error;
@@ -109,7 +104,7 @@ export default function QuoteRepostDialog({
       toast.success(tx("ui.quoteRepostDialog.inlaggetDeladesTillDin"));
       setContent("");
       onOpenChange(false);
-      onSuccess?.();
+      onSuccess?.(!!repost.content);
     } catch (error) {
       console.error("Error creating quote repost:", error);
       toast.error(tx("ui.quoteRepostDialog.kundeInteDelaVidare"));

@@ -1,7 +1,7 @@
 import {
   buildActorUrl, buildFollowersUrl, buildFollowingUrl, buildInboxUrl,
   buildKeyId, buildOutboxUrl, buildProfilePageUrl, buildSharedInboxUrl,
-  getFederationDomain, isLocalUrl,
+  getFederationDomain, getSiteUrl, isLocalUrl,
 } from "./federation-urls.ts";
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/;
@@ -89,6 +89,8 @@ export function createWebFingerDocument(username: string, rels: string[] = []) {
   const links = [
     { rel: "http://webfinger.net/rel/profile-page", type: "text/html", href: profileUrl },
     { rel: "self", type: ACTIVITY_CONTENT_TYPE, href: actorUrl },
+    // Where a visitor from Nolto lands to follow, like or answer something seen on another server.
+    { rel: "http://ostatus.org/schema/1.0/subscribe", template: `${getSiteUrl()}/authorize_interaction?uri={uri}` },
   ];
   return {
     subject: `acct:${username}@${getFederationDomain()}`,

@@ -3,3 +3,6 @@
 export function hasRecordId<T extends { id: string | null }>(record: T): record is T & { id: string } {
   return typeof record.id === 'string' && record.id.length > 0;
 }
+
+export const isRecordId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);

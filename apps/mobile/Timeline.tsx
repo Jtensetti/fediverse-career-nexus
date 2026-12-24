@@ -15,10 +15,14 @@ function PostCard({ post, open }: { post: PublicPost; open: () => void }) {
   const [revealed, setRevealed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const text = postText(post.content);
+  // Pictures from other servers go through Nolto, so those servers never see who is reading.
+  const avatar = post.actor_avatar?.startsWith('https://') ? post.source === 'remote'
+    ? `${new URL(backend.url).origin}/functions/v1/proxy-media?url=${encodeURIComponent(post.actor_avatar)}` : post.actor_avatar : undefined;
   const name = post.actor_name || 'Någon i nätverket';
   return <View style={[ui.card, { marginBottom: 14, paddingBottom: 8 }]}>
+    {post.reposted_by && <Text style={[ui.subtle, { fontSize: 12, marginBottom: 8 }]}>{post.reposted_by.name || 'Någon'} delade</Text>}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-      {post.actor_avatar?.startsWith('https://') && !imageFailed ? <Image source={{ uri: post.actor_avatar }} onError={() => setImageFailed(true)} style={{ width: 44, height: 44, borderRadius: 16 }} accessible={false} /> : <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bold, color: c.primary, fontSize: 17 }}>{name.slice(0, 1).toLocaleUpperCase('sv')}</Text></View>}
+      {avatar && !imageFailed ? <Image source={{ uri: avatar }} onError={() => setImageFailed(true)} style={{ width: 44, height: 44, borderRadius: 16 }} accessible={false} /> : <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bold, color: c.primary, fontSize: 17 }}>{name.slice(0, 1).toLocaleUpperCase('sv')}</Text></View>}
       <View style={{ flex: 1 }}><Text style={[ui.label, { fontSize: 15 }]}>{name}</Text><Text style={[ui.subtle, { fontSize: 12 }]}>{post.company ? 'Organisation' : post.source === 'remote' ? 'Från nätverket' : 'På Nolto'}{post.created_at && !Number.isNaN(Date.parse(post.created_at)) ? ` · ${new Date(post.created_at).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}` : ''}</Text></View>
       <Globe2 size={16} color={c.muted} accessibilityLabel="Offentligt inlägg" />
     </View>

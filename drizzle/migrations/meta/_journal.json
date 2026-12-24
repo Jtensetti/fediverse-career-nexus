@@ -99,6 +99,13 @@
       "when": 1798091638342,
       "tag": "0013_reactions_follow_target",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798102800000,
+      "tag": "0014_two_way_federation",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ interface PostCardDialogsProps {
   postId: string;
   displayContent: string;
   userId?: string;
+  remoteActorUrl?: string;
   actorName: string;
   actorUsername: string;
   avatarUrl?: string;
@@ -25,13 +26,14 @@ interface PostCardDialogsProps {
   setShowQuoteRepostDialog: (open: boolean) => void;
   onDelete: () => void;
   onDeletePost?: (postId: string) => void;
-  onRepostSuccess: () => void;
+  onRepostSuccess: (withComment: boolean) => void;
 }
 
 export default function PostCardDialogs({
   postId,
   displayContent,
   userId,
+  remoteActorUrl,
   actorName,
   actorUsername,
   avatarUrl,
@@ -79,11 +81,12 @@ export default function PostCardDialogs({
         onOpenChange={setShowReportDialog}
       />
 
-      {userId && (
+      {(userId || remoteActorUrl) && (
         <BlockUserDialog
           open={showBlockDialog}
           onOpenChange={setShowBlockDialog}
           userId={userId}
+          remoteActorUrl={remoteActorUrl}
           userName={actorName}
           onBlocked={() => onDeletePost?.(postId)}
         />

@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { getPostReplies, PostReply } from "@/services/posts/postReplyService";
+import { getPostReplies, replyAuthorPath, PostReply } from "@/services/posts/postReplyService";
 import { getBatchReplyReactions, ReactionCount } from "@/services/content/reactionsService";
 import { toggleSaveItem } from "@/services/content/savedItemsService";
 import { useAuth } from "@/contexts/AuthContext";
@@ -236,7 +236,7 @@ const CommentPreview = forwardRef<CommentPreviewHandle, CommentPreviewProps>(
       {replySaved && <p role="status" className="text-xs text-muted-foreground">{t("comments.replySaved")}</p>}
       {comments.map((comment) => (
         <div key={comment.id} className={cn("flex gap-2 group/comment", comment.depth > 0 && "ml-8 border-l border-border/50 pl-2")}>
-          <Link to={comment.company ? `/organisation/${comment.company.slug}` : `/profile/${comment.author.username || comment.user_id}`}>
+          <Link to={replyAuthorPath(comment)}>
             <Avatar className="h-6 w-6 aspect-square flex-shrink-0">
               {comment.author.avatar_url && <AvatarImage src={comment.author.avatar_url} />}
               <AvatarFallback kind={comment.company ? "organisation" : "person"} className="text-[10px] bg-muted">
@@ -247,7 +247,7 @@ const CommentPreview = forwardRef<CommentPreviewHandle, CommentPreviewProps>(
           <div className="flex-1 min-w-0">
             <div className="bg-muted/50 rounded-lg px-3 py-1.5">
               <div className="flex items-center gap-1.5">
-                <Link to={comment.company ? `/organisation/${comment.company.slug}` : `/profile/${comment.author.username || comment.user_id}`} className="text-xs font-medium hover:underline">
+                <Link to={replyAuthorPath(comment)} className="text-xs font-medium hover:underline">
                   {comment.author.fullname || comment.author.username || tx("ui.commentPreview.unknown")}
                 </Link>
                 {comment.company && (
@@ -258,7 +258,7 @@ const CommentPreview = forwardRef<CommentPreviewHandle, CommentPreviewProps>(
                 </span>
               </div>
               <p className="text-sm text-foreground/90 line-clamp-2">
-                {typeof comment.content === 'string' ? comment.content : t("commentPreview.commentUnavailable")}
+                {comment.content_warning || comment.content}
               </p>
             </div>
             <div className="flex items-center gap-1 mt-0.5 ml-1">

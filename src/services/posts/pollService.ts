@@ -133,7 +133,7 @@ export const getPollResults = async (
 
     // Check if poll is closed - use normalized content
     const endTime = normalizedContent?.endTime as string | undefined;
-    const isClosed = endTime ? new Date(endTime) < new Date() : false;
+    const isClosed = !!normalizedContent?.closed || (endTime ? new Date(endTime) < new Date() : false);
 
     return {
       options,
@@ -168,11 +168,5 @@ export const isPoll = (content: Record<string, unknown>): boolean => {
   return false;
 };
 
-// Get poll duration options
-export const pollDurationOptions = [
-  { label: "1 timme", minutes: 60 },
-  { label: "6 timmar", minutes: 360 },
-  { label: "1 dag", minutes: 1440 },
-  { label: "3 dagar", minutes: 4320 },
-  { label: "7 dagar", minutes: 10080 }
-];
+export const pollDurationOptions = ([[1, "hour"], [6, "hour"], [1, "day"], [3, "day"], [7, "day"]] as const)
+  .map(([amount, unit]) => ({ amount, unit, minutes: amount * (unit === "hour" ? 60 : 1440) }));

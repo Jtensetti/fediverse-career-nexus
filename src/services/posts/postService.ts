@@ -5,7 +5,6 @@ import { getLocalActorUrl, getNoltoInstanceDomain } from "@/lib/federation";
 import { createUserActor } from "../federation/actorService";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
-import { processFederatedMentions } from "../federation/federationMentionService";
 
 import { tx } from "@/i18n/tx";
 export interface CreatePostData {
@@ -135,18 +134,6 @@ export const createPost = async (postData: CreatePostData): Promise<boolean> => 
       noteObject.sensitive = true;
     }
 
-    // Process federated mentions - adds Mention tags and cc addresses for remote users
-    try {
-      noteObject = await processFederatedMentions(postData.content, noteObject);
-
-    } catch (mentionError) {
-      // Log but don't block the post - NO DATABASE WRITE
-      console.warn('Mention resolution failed', {
-        error: mentionError instanceof Error ? mentionError.message : 'Unknown error'
-      });
-      // Continue without federated mentions - post still works locally
-    }
-
     const createActivity = {
       '@context': 'https://www.w3.org/ns/activitystreams',
       type: 'Create',
@@ -154,7 +141,7 @@ export const createPost = async (postData: CreatePostData): Promise<boolean> => 
       actor: actorUrl,
       published: new Date().toISOString(),
       to: ['https://www.w3.org/ns/activitystreams#Public'],
-      cc: noteObject.cc || [followersUrl],
+      cc: [followersUrl],
       object: noteObject
     };
 
@@ -289,4 +276,14 @@ export const deletePost = async (postId: string): Promise<void> => {
     console.error('Error deleting post:', error);
     throw error;
   }
+};
+
+/** Removes the member's own repost of a post. Reposts with a comment are posts of their own and stay. */
+export const undoRepost = async (postId: string, userId: string): Promise<void> => {
+  const { data: actor, error: actorError } = await supabase.from('public_actors').select('id').eq('user_id', userId).eq('is_remote', false).single();
+  if (actorError || !actor.id) throw actorError ?? new Error('Account not ready');
+  const { data: reposts, error } = await supabase.from('ap_objects').select('id, content')
+    .eq('type', 'Announce').eq('attributed_to', actor.id).eq('content->object->>id', postId);
+  if (error) throw error;
+  for (const repost of reposts) if (!(repost.content as { content?: unknown }).content) await requestContentDeletion('post', repost.id);
 };

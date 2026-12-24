@@ -5,7 +5,7 @@ import { generateRsaKeyPair, parseSignatureHeader, pemToPublicKeyBuffer, signReq
 
 const BACKEND = 'https://backend.example', PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 const ALICE = 'https://peer.example/users/alice', MALLORY = 'https://evil.example/users/mallory', BLOCKED = 'https://blocked.example/users/x';
-const MOVED = 'https://new.example/users/alice', TRAP = 'https://evil.example/users/trap';
+const MOVED = 'https://new.example/users/alice', TRAP = 'https://evil.example/users/trap', GONE = 'https://peer.example/users/gone';
 // Like GoToSocial: a key address of its own, and accounts shown only to signed requests.
 const SECURE = 'https://secure.example/users/sam', SECURE_KEY = `${SECURE}/main-key`;
 const local = (name: string) => `https://nolto.social/functions/v1/actor/${name}`;
@@ -24,7 +24,7 @@ function store() {
     profiles: ['ann', 'ben'].map(name => ({ id: `${name}-user`, deleted_at: null })),
     blocked_domains: [{ host: 'blocked.example', status: 'blocked' }],
   };
-  const likes: Row[] = [];
+  const likes: Row[] = [], votes: Row[] = [], notices: Row[] = [], forgotten: string[] = [];
   let failing = '', next = 0;
   const table = (name: string) => tables[name] ??= [];
   const error = (status: number, code: string, message: string) => Response.json({ code, message, details: null, hint: null }, { status });
@@ -45,6 +45,8 @@ function store() {
   const rpc: Record<string, (args: Row) => unknown> = {
     mastodon_rate_limit: () => true, instance_auto_blocked: () => false, record_instance_offense: () => false, actor_id_to_partition_key: () => 3,
     record_remote_like: args => { likes.push(args); return null; }, undo_remote_interaction: () => null, privacy_object_is_active: () => true,
+    record_remote_vote: args => { votes.push(args); return true; },
+    notify_remote: args => { notices.push(args); return null; }, forget_remote_actor: args => { forgotten.push(args.p_url); return null; }, find_remote_account: () => null,
     claim_federation_items: args => table('federation_queue_partitioned').filter(item => item.status === 'pending' && item.partition_key === args.p_partition),
   };
   async function handle(req: Request): Promise<Response> {
@@ -73,7 +75,7 @@ function store() {
     if (name === 'outgoing_follows') return respond(hits.map(row => ({ ...row, actors: tables.actors.find(actor => actor.id === row.local_actor_id) })), req);
     return respond(hits, req);
   }
-  return { table, likes, handle, fail: (name: string) => { failing = name; } };
+  return { table, likes, votes, notices, forgotten, handle, fail: (name: string) => { failing = name; } };
 }
 
 type Handler = (request: Request) => Promise<Response>;
@@ -107,6 +109,10 @@ function scenario(name: string, run: (state: State) => Promise<void>) {
         state.fetched.push(url);
         return Response.json({ id: url, inbox: `${url}/inbox`, publicKey: { id: `${url}#main-key`, owner: url, publicKeyPem: keys.publicKey }, ...extra[url] });
       }
+      if (url === GONE) return new Response(null, { status: 410 });
+      if (url === note(7).id) return Response.json({ ...note(7), published: '2999-01-01T00:00:00Z' });
+      if (url === 'https://peer.example/forged') return Response.json({ ...note(8), attributedTo: MALLORY });
+      if (url === 'https://peer.example/private') return Response.json({ ...note(9), to: [`${ALICE}/followers`] });
       if (url === SECURE) {
         const signature = parseSignatureHeader(req.headers.get('signature') ?? '');
         state.fetched.push(signature?.keyId ?? 'unsigned');
@@ -133,6 +139,7 @@ scenario('an incoming follow is stored, answered and may be repeated', async sta
   assert.equal(await state.send(follow(2)), 202);
   assert.deepEqual(state.table('actor_followers').map(row => [row.local_actor_id, row.follower_actor_url, row.status]), [['ann-actor', ALICE, 'accepted']]);
   assert.deepEqual(state.table('federation_queue_partitioned').map(row => row.activity.type), ['Accept', 'Accept']);
+  assert.deepEqual(state.notices[0], { p_actor_url: ALICE, p_type: 'follow', p_local_actor_id: 'ann-actor' });
 });
 
 scenario("one server cannot use up another server's activity id", async state => {
@@ -183,15 +190,66 @@ scenario('a move needs an exact alias, then followers here follow the new accoun
   assert.equal(state.table('notifications').length, 1);
 });
 
-scenario('likes are recorded without a feed row, and a boost keeps its target a plain address', async state => {
+scenario('likes are recorded without a feed row, and a boost points at the stored post', async state => {
   await state.send(create(1), '/ann');
   const target = state.table('ap_objects')[0];
   assert.equal(await state.send({ id: 'https://evil.example/likes/1', type: 'Like', actor: MALLORY, object: note(1).id }, '/ann'), 202);
   assert.deepEqual(state.likes.map(like => like.p_target_id), [target.id]);
-  assert.equal(await state.send({ id: 'https://evil.example/boosts/1', type: 'Announce', actor: MALLORY, object: { id: note(1).id } }, '/ann'), 202);
-  // The boost counter casts object.id to a local id, so an object here would break it for everyone.
-  assert.equal(state.table('ap_objects').find(row => row.type === 'Announce')?.content.object, note(1).id);
+  assert.equal(await state.send({ id: 'https://evil.example/boosts/1', type: 'Announce', actor: MALLORY, to: [PUBLIC], object: { id: note(1).id, content: 'made up' } }, '/ann'), 202);
+  // Only the row id is stored: what the reposting server claims about the post is not to be trusted.
+  assert.deepEqual(state.table('ap_objects').find(row => row.type === 'Announce')?.content.object, { id: target.id });
+  assert.deepEqual(state.notices.map(notice => [notice.p_type, notice.p_object_id]), [['create', target.id], ['like', target.id], ['boost', target.id]]);
   assert.equal(state.table('ap_objects').some(row => row.type === 'Like'), false);
+});
+
+scenario('a boost of an unknown post brings the post from its own server, and a private boost is not shown', async state => {
+  const boost = (n: number, object: string, to = [PUBLIC]) => ({ id: `https://evil.example/boosts/${n}`, type: 'Announce', actor: MALLORY, to, object });
+  assert.equal(await state.send(boost(1, note(7).id, [`${MALLORY}/followers`]), '/ann'), 202);
+  assert.equal(await state.send(boost(2, 'https://peer.example/forged'), '/ann'), 202);
+  assert.equal(await state.send(boost(3, 'https://peer.example/private'), '/ann'), 202);
+  assert.equal(state.table('ap_objects').length, 0);
+  assert.equal(await state.send(boost(4, note(7).id), '/ann'), 202);
+  const [post, announce] = state.table('ap_objects');
+  assert.deepEqual([post.remote_object_id, post.content.content, announce.content.object.id], [note(7).id, 'hej', post.id]);
+  assert.deepEqual(state.table('actors').filter(row => row.is_remote).map(row => row.remote_actor_url), [ALICE, MALLORY]);
+  assert.ok(Date.parse(post.published_at) <= Date.now(), 'a post dated in the future does not stay on top');
+});
+
+scenario('a like that names only the post reaches its author through the shared inbox', async state => {
+  const id = '55555555-0001-4000-8000-000000000001';
+  state.table('ap_objects').push({ id, attributed_to: 'ben-actor', type: 'Note', content: {}, moderation_status: 'published', deleted_at: null });
+  assert.equal(await state.send({ id: 'https://peer.example/likes/9', type: 'Like', actor: ALICE, object: `https://nolto.social/functions/v1/objects/${id}` }), 202);
+  assert.deepEqual(state.likes.map(like => like.p_target_id), [id]);
+  assert.deepEqual(state.table('activities').map(row => row.actor_id), ['ben-actor']);
+});
+
+scenario('a follow from someone the member blocked is refused', async state => {
+  state.table('remote_blocks').push({ id: 'block', user_id: 'ann-user', actor_url: ALICE });
+  assert.equal(await state.send(follow(1)), 202);
+  assert.deepEqual([state.table('actor_followers').length, state.notices.length], [0, 0]);
+  assert.deepEqual(state.table('federation_queue_partitioned').map(row => row.activity.type), ['Reject']);
+});
+
+scenario('a deleted account is forgotten when its server confirms it, and unknown ones cost nothing', async state => {
+  const gone = (actor: string) => ({ id: `${actor}#delete`, type: 'Delete', actor, object: actor, to: [PUBLIC] });
+  assert.equal(await state.send(gone(GONE)), 202);
+  assert.deepEqual(state.fetched, []);
+  state.table('actors').push({ id: 'gone-row', is_remote: true, remote_actor_url: GONE });
+  assert.equal(await state.send(gone(GONE)), 202);
+  assert.deepEqual(state.forgotten, [GONE]);
+  // An account that still exists has to sign its own deletion.
+  state.table('actors').push({ id: 'alice-row', is_remote: true, remote_actor_url: ALICE });
+  assert.equal(await state.send(gone(ALICE), '', `${MALLORY}#main-key`), 401);
+  assert.equal(await state.send(gone(ALICE)), 202);
+  assert.deepEqual(state.forgotten, [GONE, ALICE]);
+});
+
+scenario('an author can withdraw a post that nobody here follows them for', async state => {
+  state.table('actors').push({ id: 'alice-row', is_remote: true, remote_actor_url: ALICE });
+  state.table('ap_objects').push({ id: 'post', type: 'Note', remote_object_id: note(1).id, attributed_to: 'alice-row', content: note(1) });
+  assert.equal(await state.send({ id: 'https://peer.example/deletes/9', type: 'Delete', actor: ALICE, object: note(1).id, to: [PUBLIC] }), 202);
+  assert.equal(state.table('ap_objects')[0].type, 'Tombstone');
+  assert.equal(state.table('inbox_items').length, 0);
 });
 
 scenario('posts must be public and belong to the sender', async state => {
@@ -199,6 +257,29 @@ scenario('posts must be public and belong to the sender', async state => {
   assert.equal(await state.send({ ...create(1), id: 'https://evil.example/1', actor: MALLORY }, '/ann'), 403);
   assert.equal(await state.send(follow(1), '/nobody'), 404);
   assert.equal(state.table('ap_objects').length, 0);
+});
+
+scenario('a vote is counted, not published, and never stored where the poll owner can see who voted', async state => {
+  const poll = '55555555-0001-4000-8000-000000000001', id = `${ALICE}#votes/1`;
+  const vote = { id: `${id}/activity`, type: 'Create', actor: ALICE, to: [local('ben')],
+    object: { type: 'Note', id, name: 'Yes', attributedTo: ALICE, to: [local('ben')], inReplyTo: `https://nolto.social/functions/v1/objects/${poll}` } };
+  assert.equal(await state.send(vote), 202);
+  assert.deepEqual(state.votes, [{ p_poll_id: poll, p_actor_url: ALICE, p_option: 'Yes' }]);
+  assert.equal(state.table('activities').length + state.table('inbox_items').length + state.table('ap_objects').length + state.notices.length, 0);
+  assert.equal(await state.send({ ...vote, id: 'https://evil.example/1', actor: MALLORY }), 403);
+  // A private message is still refused, also when it answers a poll.
+  assert.equal(await state.send({ ...vote, id: `${id}/2`, object: { ...vote.object, content: 'psst' } }), 422);
+  assert.equal(state.votes.length, 1);
+});
+
+scenario("a member's vote reaches the poll's author and nobody else", async state => {
+  state.table('actor_followers').push({ local_actor_id: 'ann-actor', follower_actor_url: MALLORY, status: 'accepted' });
+  const snapshot = { vote_id: 'v1', poll: note(3).id, author: ALICE, option: 'Tea & cake' };
+  state.table('federation_queue_partitioned').push({ id: 'item', actor_id: 'ann-actor', activity: { type: 'Create', interaction: 'vote', snapshot }, status: 'pending', partition_key: 3, attempts: 0, created_at: '2026-12-01' });
+  await (await worker(new Request(`${BACKEND}/functions/v1/federation`, { method: 'POST', headers: { authorization: 'Bearer test-service' }, body: '{}' }))).body?.cancel();
+  const id = `${local('ann')}#votes/v1`;
+  assert.deepEqual(state.delivered, [{ inbox: `${ALICE}/inbox`, activity: { '@context': 'https://www.w3.org/ns/activitystreams', type: 'Create', id: `${id}/activity`, actor: local('ann'), to: [ALICE], cc: [],
+    object: { id, type: 'Note', name: 'Tea & cake', attributedTo: local('ann'), inReplyTo: note(3).id, to: [ALICE], cc: [] } } }]);
 });
 
 scenario('queued posts are delivered, and a follower address is looked up once a day', async state => {

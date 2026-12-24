@@ -103,31 +103,18 @@ export async function getBatchPostData(
     if (userActorId) {
       const { data: userBoosts } = await supabase
         .from('ap_objects')
-        .select('id, content')
+        .select('content')
         .eq('type', 'Announce')
         .eq('attributed_to', userActorId)
-        .limit(100);
+        .in('content->object->>id', postIds);
 
-      if (userBoosts) {
-        userBoosts.forEach(boost => {
-          const content = boost.content as any;
-          const objectId = content?.object?.id || content?.object;
-          
-          // Find matching post ID
-          const matchingPostId = postIds.find(pid => 
-            objectId === pid || (typeof objectId === 'string' && objectId.includes(pid))
-          );
-          
-          if (matchingPostId) {
-            const postData = result.get(matchingPostId);
-            if (postData) {
-              postData.userBoosted = true;
-            }
-          }
-        });
+      // A repost with a comment is a post of its own.
+      for (const { content } of userBoosts ?? []) {
+        const repost = content as { content?: string | null; object?: { id?: string } };
+        const postData = result.get(repost.object?.id ?? '');
+        if (postData && !repost.content) postData.userBoosted = true;
       }
     }
-
   } catch (error) {
     console.error('Error in getBatchPostData:', error);
   }

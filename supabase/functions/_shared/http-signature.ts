@@ -5,7 +5,7 @@
  */
 
 import { buildKeyId, getFederationBaseUrl } from "./federation-urls.ts";
-import { remoteFetch, fetchActorDocument } from "./remote-fetch.ts";
+import { remoteFetch, fetchActorDocument, type SignedGet } from "./remote-fetch.ts";
 const encodeBase64 = (buffer: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer))));
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 
@@ -329,9 +329,9 @@ export async function signedFetch(
   }
 }
 
-/** Fetch an account, signed by this local actor when the other server requires it. */
-export const fetchActorAs = (localActorId: string, actorUrl: string) =>
-  fetchActorDocument(actorUrl, url => signedFetch(url, { method: "GET" }, localActorId));
+/** Reads signed by this local actor, for servers that require it. */
+export const signedGet = (localActorId: string): SignedGet => url => signedFetch(url, { method: "GET" }, localActorId);
+export const fetchActorAs = (localActorId: string, actorUrl: string) => fetchActorDocument(actorUrl, signedGet(localActorId));
 
 /**
  * The key an account signs with, if the account itself names it. The key id may be a fragment of the

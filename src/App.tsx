@@ -95,8 +95,8 @@ const StarterPackCreate = lazy(() => import("./pages/social/StarterPackCreate"))
 const FeedSettings = lazy(() => import("./pages/settings/FeedSettings"));
 const Search = lazy(() => import("./pages/search/Search"));
 const Freelancers = lazy(() => import("./pages/social/Freelancers"));
-const Followers = lazy(() => import("./pages/profile/Followers"));
-const Following = lazy(() => import("./pages/profile/Following"));
+const FollowList = lazy(() => import("./pages/profile/FollowList"));
+const AuthorizeInteraction = lazy(() => import("./pages/federation/AuthorizeInteraction"));
 const Companies = lazy(() => import("./pages/company/Companies"));
 const CompanyProfile = lazy(() => import("./pages/company/CompanyProfile"));
 const CompanyCreate = lazy(() => import("./pages/company/CompanyCreate"));
@@ -278,8 +278,8 @@ function RoutedContent() {
                     />
                     {/* Public profile routes - anyone can view profiles */}
                     <Route path="/profile/:usernameOrId" element={<Profile />} />
-                    <Route path="/profile/:userId/followers" element={<Followers />} />
-                    <Route path="/profile/:userId/following" element={<Following />} />
+                    <Route path="/profile/:userId/followers" element={<FollowList followers />} />
+                    <Route path="/profile/:userId/following" element={<FollowList followers={false} />} />
                     <Route
                       path="/profile"
                       element={
@@ -403,6 +403,7 @@ function RoutedContent() {
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="/authorize_interaction" element={<ProtectedRoute><AuthorizeInteraction /></ProtectedRoute>} />
                     <Route path="/oauth/authorize" element={<AuthorizeApp />} />
                     <Route path="/mastodon-apps" element={<MastodonApps />} />
                     <Route path="/settings/apps" element={<ProtectedRoute><ConnectedApps /></ProtectedRoute>} />

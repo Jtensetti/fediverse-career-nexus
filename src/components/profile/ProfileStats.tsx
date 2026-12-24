@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/lib/supabase";
+import { getRemoteConnections } from "@/services/federation/remoteAccounts";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface ProfileStatsProps {
@@ -15,48 +16,21 @@ interface StatsData {
 }
 
 const fetchProfileStats = async (userId: string): Promise<StatsData> => {
-  // Fetch all counts in parallel
-  const [followsRes, followersRes, postsRes] = await Promise.all([
-    // Get all follows involving this user to calculate following
-    supabase
-      .from('author_follows')
-      .select('author_id, follower_id')
-      .eq('follower_id', userId),
-    
-    // Get followers count from author_follows table
-    supabase
-      .from('author_follows')
-      .select('*', { count: 'exact', head: true })
-      .eq('author_id', userId),
-    
-    // Get posts count - need to get actor first, then count posts
-    (async () => {
-      const { data: actor } = await supabase
-        .from('public_actors')
-        .select('id')
-        .eq('user_id', userId)
-        .single();
-      
-      if (!actor?.id) return { count: 0 };
-      
-      const { count } = await supabase
-        .from('ap_objects')
-        .select('*', { count: 'exact', head: true })
-        .eq('attributed_to', actor.id)
-        .eq('type', 'Note');
-      
-      return { count: count || 0 };
-    })(),
-  ]);
-
-  // Calculate following count
-  const followingCount = followsRes.data?.length || 0;
-
-  return {
-    posts: (postsRes as { count: number }).count || 0,
-    following: followingCount,
-    followers: followersRes.count || 0,
+  const count = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
+    const { count: total, error } = await query;
+    if (error) throw error;
+    return total ?? 0;
   };
+  const follows = (column: 'author_id' | 'follower_id') => count(supabase.from('author_follows').select('*', { count: 'exact', head: true }).eq(column, userId));
+  const posts = async () => {
+    const { data: actor } = await supabase.from('public_actors').select('id').eq('user_id', userId).eq('is_remote', false).maybeSingle();
+    // The public feed holds posts and reposts, without replies.
+    return actor?.id ? count(supabase.from('federated_feed').select('id', { count: 'exact', head: true }).eq('attributed_to', actor.id)) : 0;
+  };
+  const [own, following, followers, remoteFollowing, remoteFollowers] = await Promise.all([
+    posts(), follows('follower_id'), follows('author_id'), getRemoteConnections(userId, false, 1), getRemoteConnections(userId, true, 1),
+  ]);
+  return { posts: own, following: following + remoteFollowing.total, followers: followers + remoteFollowers.total };
 };
 
 const StatItem = ({ 

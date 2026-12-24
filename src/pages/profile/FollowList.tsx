@@ -9,39 +9,34 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
+import { profilePath } from "@/lib/federation";
+import { getRemoteConnections } from "@/services/federation/remoteAccounts";
 
-interface FollowerUser {
+interface Person {
   id: string;
   username: string;
   displayName: string;
   avatarUrl: string | null;
   headline: string | null;
+  remote?: boolean;
 }
 
-const fetchFollowers = async (userId: string): Promise<FollowerUser[]> => {
-  // Get all users who follow this user
-  const { data: follows, error } = await supabase
-    .from('author_follows')
-    .select('follower_id')
-    .eq('author_id', userId);
-
-  if (error || !follows?.length) return [];
-
-  const followerIds = follows.map(f => f.follower_id);
-
-  // Fetch profile data for followers from public_profiles view (public projection)
-  const { data: profiles } = await supabase
-    .from('public_profiles')
-    .select('id, username, fullname, avatar_url, headline')
-    .in('id', followerIds);
-
-  return (profiles || []).filter(hasRecordId).map(p => ({
-    id: p.id,
-    username: p.username || p.id,
-    displayName: p.fullname || p.username || 'Unknown',
-    avatarUrl: p.avatar_url,
-    headline: p.headline,
-  }));
+const fetchPeople = async (userId: string, followers: boolean): Promise<Person[]> => {
+  const members = supabase.from('author_follows');
+  const [{ data: follows, error }, remote] = await Promise.all([
+    followers ? members.select('id:follower_id').eq('author_id', userId) : members.select('id:author_id').eq('follower_id', userId),
+    getRemoteConnections(userId, followers),
+  ]);
+  if (error) throw error;
+  const ids = follows.map(follow => follow.id);
+  const { data: profiles, error: profileError } = ids.length
+    ? await supabase.from('public_profiles').select('id, username, fullname, avatar_url, headline').in('id', ids) : { data: [], error: null };
+  if (profileError) throw profileError;
+  return [...profiles.filter(hasRecordId).map(p => ({
+    id: p.id!, username: p.username || p.id!, displayName: p.fullname || p.username || '', avatarUrl: p.avatar_url, headline: p.headline,
+  })), ...remote.accounts.map(account => ({
+    id: account.url, username: account.handle, displayName: account.name, avatarUrl: account.avatar, headline: null, remote: true,
+  }))];
 };
 
 const fetchProfileName = async (userId: string): Promise<string> => {
@@ -54,14 +49,15 @@ const fetchProfileName = async (userId: string): Promise<string> => {
   return data?.fullname || data?.username || 'User';
 };
 
-const FollowersPage = () => {
+/** Who follows a member, or whom the member follows: on Nolto and on other servers. */
+const FollowList = ({ followers }: { followers: boolean }) => {
   const { userId } = useParams<{ userId: string }>();
   const { t } = useTranslation();
   const { user } = useAuth();
 
-  const { data: followers, isLoading } = useQuery({
-    queryKey: ['followers', userId],
-    queryFn: () => fetchFollowers(userId!),
+  const { data: people, isLoading, isError } = useQuery({
+    queryKey: [followers ? 'followers' : 'following', userId],
+    queryFn: () => fetchPeople(userId!, followers),
     enabled: !!userId,
   });
 
@@ -84,12 +80,12 @@ const FollowersPage = () => {
           </Button>
           <div>
             <h1 className="text-2xl font-bold">
-              {t("profile.stats.followers", "Followers")}
+              {followers ? t("profile.stats.followers", "Followers") : t("profile.stats.following", "Following")}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {isOwnProfile 
-                ? t("followers.yourFollowers", "People who follow you")
-                : t("followers.userFollowers", "People who follow {{name}}", { name: profileName })}
+              {followers
+                ? isOwnProfile ? t("followers.yourFollowers") : t("followers.userFollowers", { name: profileName })
+                : isOwnProfile ? t("following.yourFollowing") : t("following.userFollowing", { name: profileName })}
             </p>
           </div>
         </div>
@@ -106,36 +102,38 @@ const FollowersPage = () => {
               </div>
             ))}
           </div>
-        ) : followers?.length === 0 ? (
+        ) : isError ? (
+          <p role="alert" className="text-center py-12 text-destructive">{t("common.error")}</p>
+        ) : people?.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-muted-foreground">
-              {isOwnProfile 
-                ? t("followers.noFollowersYet", "You don't have any followers yet")
-                : t("followers.noFollowers", "No followers yet")}
+              {followers
+                ? isOwnProfile ? t("followers.noFollowersYet") : t("followers.noFollowers")
+                : isOwnProfile ? t("following.noFollowingYet") : t("following.noFollowing")}
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {followers?.map((follower) => (
-              <div key={follower.id} className="flex items-center gap-3 p-4 bg-card rounded-lg shadow-sm">
+            {people?.map((person) => (
+              <div key={person.id} className="flex items-center gap-3 p-4 bg-card rounded-lg shadow-sm">
                 <Avatar className="h-12 w-12">
-                  <AvatarImage src={follower.avatarUrl || undefined} alt={follower.displayName} />
-                  <AvatarFallback>{follower.displayName.substring(0, 2).toUpperCase()}</AvatarFallback>
+                  <AvatarImage src={person.avatarUrl || undefined} alt={person.displayName} />
+                  <AvatarFallback>{person.displayName.substring(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <Link 
-                    to={`/profile/${follower.username}`} 
+                    to={profilePath(person.username)} 
                     className="font-semibold hover:underline block truncate"
                   >
-                    {follower.displayName}
+                    {person.displayName}
                   </Link>
                   <p className="text-sm text-muted-foreground truncate">
-                    {follower.headline || `@${follower.username}`}
+                    {person.headline || `@${person.username}`}
                   </p>
                 </div>
-                {user && user.id !== follower.id && (
+                {user && !person.remote && user.id !== person.id && (
                   <Button variant="outline" size="sm" asChild>
-                    <Link to={`/messages/${follower.id}`}>
+                    <Link to={`/messages/${person.id}`}>
                       <MessageSquare className="h-4 w-4" />
                     </Link>
                   </Button>
@@ -149,4 +147,4 @@ const FollowersPage = () => {
   );
 };
 
-export default FollowersPage;
+export default FollowList;

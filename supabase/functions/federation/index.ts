@@ -4,9 +4,10 @@ import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { fetchActorAs, signedFetch } from "../_shared/http-signature.ts";
 import { HttpError, requestBody, workerHandler } from "../_shared/user-auth.ts";
 import { cacheRemoteActor, isFreshActor } from "../_shared/remote-actors.ts";
-import { buildActorUrl, buildFollowersUrl, getFederationBaseUrl, isLocalUrl } from "../_shared/federation-urls.ts";
-import { CONTEXT, PUBLIC, localObject, isPublic } from "../_shared/local-content.ts";
-import { resolveReplyAddress, reactionActivity } from '../_shared/federated-interactions.ts';
+import { buildActorUrl, buildFollowersUrl, isLocalUrl } from "../_shared/federation-urls.ts";
+import { CONTEXT, PUBLIC, localActivity, isPublic } from "../_shared/local-content.ts";
+import { knownAccount, reactionActivity, resolveAddresses, voteActivity } from '../_shared/federated-interactions.ts';
+import { findAccount } from '../_shared/remote-content.ts';
 
 type QueueOrder = { created_at: string; id: string };
 
@@ -43,6 +44,7 @@ Deno.serve(workerHandler(async (req) => {
           if (error) throw error;
           if (!current || current.deleted_at || current.moderation_status !== 'published') throw new Error('Content is not published');
         }
+        if (activity.interaction === 'vote') activity = voteActivity(actor.preferred_username, activity.snapshot);
         if (activity.interaction === 'reaction') {
           if (activity.type === 'Like') {
             const { data: visible, error } = await db.rpc('privacy_object_is_active', { p_object_id: activity.snapshot.target_id });
@@ -56,12 +58,10 @@ Deno.serve(workerHandler(async (req) => {
         }
         if (activity.needs_enrichment) {
           if (!activity.snapshot) throw new Error("Legacy queue item has no snapshot; reconcile before retrying");
-          const object = localObject(await resolveReplyAddress(db, activity.snapshot), actor.preferred_username);
-          const kind = activity.type;
-          activity = { "@context": CONTEXT, type: kind,
-            id: `${getFederationBaseUrl()}/functions/v1/activities/${kind === "Create" ? activity.object_id : activity.activity_id}`,
-            actor: buildActorUrl(actor.preferred_username), to: object.to, cc: object.cc,
-            object: kind === "Delete" ? { id: object.id, type: "Tombstone", formerType: object.type } : object };
+          const { type: kind, snapshot } = activity;
+          const find = kind === "Delete" ? knownAccount(db) : findAccount(db, item.actor_id);
+          activity = localActivity(await resolveAddresses(db, snapshot, find), actor.preferred_username, kind,
+            kind === "Create" ? activity.object_id : activity.activity_id);
         }
         if (activity.actor !== buildActorUrl(actor.preferred_username)) throw new Error("Queue actor does not own activity");
         const audience = [activity.to, activity.cc].flat().filter((x: unknown): x is string => typeof x === "string");

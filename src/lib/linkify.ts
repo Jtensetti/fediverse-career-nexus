@@ -1,10 +1,9 @@
 import DOMPurify from 'dompurify';
 
 const URL_REGEX = /https?:\/\/[^\s<>\[\]"'`]+/gi;
-const MENTION_REGEX = /@([a-zA-Z0-9_]+)(?:@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))?/g;
 const INLINE_TAGS = ['a', 'strong', 'em', 'b', 'i', 'code', 'br'];
 const BLOCK_TAGS = [...INLINE_TAGS, 'p', 'pre', 'blockquote', 'ul', 'ol', 'li'];
-const TOKEN = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|https?:\/\/[^\s<>\[\]"'`]+|(?<![\w@])@([a-zA-Z0-9_]+)(?:@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))?|(?<![\w&])#([\p{L}\p{N}_]+)/gu;
+const TOKEN = /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|https?:\/\/[^\s<>\[\]"'`]+|(?<![\w@/])@([a-zA-Z0-9_](?:[a-zA-Z0-9_.-]*[a-zA-Z0-9_])?)(?:@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))?|(?<![\w&])#([\p{L}\p{N}_]+)/gu;
 
 function render(text: string, markdown: boolean, inline = false): string {
   const rules = { ALLOWED_TAGS: inline ? INLINE_TAGS : BLOCK_TAGS,
@@ -79,43 +78,6 @@ export function extractUrls(text: string): string[] {
   });
 
   return [...new Set(cleaned)];
-}
-
-/**
- * Represents a mention with optional remote instance
- */
-export interface ParsedMention {
-  username: string;
-  instance?: string;
-  isRemote: boolean;
-  full: string; // e.g., "user" or "user@mastodon.social"
-}
-
-/**
- * Extracts all @mentions from text content with full details
- * Returns array of ParsedMention objects including remote instances
- */
-export function extractMentionsWithInstances(text: string): ParsedMention[] {
-  // Remove HTML tags first for cleaner extraction
-  const plainText = text.replace(/<[^>]+>/g, ' ');
-  const matches = [...plainText.matchAll(MENTION_REGEX)];
-  
-  if (!matches.length) return [];
-
-  const mentions: ParsedMention[] = matches.map(m => ({
-    username: m[1].toLowerCase(),
-    instance: m[2]?.toLowerCase(),
-    isRemote: !!m[2],
-    full: m[2] ? `${m[1].toLowerCase()}@${m[2].toLowerCase()}` : m[1].toLowerCase()
-  }));
-
-  // Deduplicate by full mention string
-  const seen = new Set<string>();
-  return mentions.filter(m => {
-    if (seen.has(m.full)) return false;
-    seen.add(m.full);
-    return true;
-  });
 }
 
 /**

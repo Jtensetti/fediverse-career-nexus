@@ -307,10 +307,9 @@
     "replyToPost": "Svara på inlägg",
     "boostPost": "Dela inlägg",
     "removeBoost": "Ta bort delning",
-    "fromInstance": "Från",
-    "instanceOnProbation": "Server under granskning",
-    "blockedInstance": "Blockerad server",
-    "companyPage": "Organisationssida"
+    "companyPage": "Organisationssida",
+    "openOriginal": "Öppna originalet",
+    "undoRepostFailed": "Kunde inte ta bort delningen"
   },
   "theme": {
     "light": "Ljust",
@@ -2592,6 +2591,14 @@
           "Aktivera federation på din Nolto-profil. ActivityPub används sedan för följningar och offentliga inlägg mellan servrarna."
         ],
         [
+          "Följ personer på andra nätverk",
+          "Sök på Nolto efter deras adress, till exempel anna@mastodon.social eller anna.bsky.social. Du kan följa, svara, gilla, dela och rösta i omröstningar, och de får besked på sitt eget nätverk."
+        ],
+        [
+          "Anslut till Bluesky",
+          "Slå på Bluesky i dina profilinställningar. Då syns dina offentliga inlägg där genom Bridgy Fed, en fristående brygga, och svar, gillningar och delningar kommer tillbaka till Nolto. Den som finns på Bluesky och vill kunna följas härifrån behöver först följa @ap.brid.gy där."
+        ],
+        [
           "Logga in med Mastodon",
           "Du identifierar dig på din Mastodon-server och kommer tillbaka till Nolto. Kontona är fortfarande separata, och du väljer en egen Nolto-adress."
         ],
@@ -2605,10 +2612,10 @@
         ]
       ],
       "backToHome": "Till startsidan",
-      "noltoAndMastodon": "Nolto och Mastodon",
+      "noltoAndMastodon": "Nolto och andra nätverk",
       "yourNoltoAddressLets": "En Nolto-adress gör det möjligt att hitta och följa dig från andra tjänster i fediversum. Den är inte en e-postadress.",
       "whatIsNotSynchronized": "Vad synkroniseras inte?",
-      "accountsAreNotFully": "Fullständig tvåvägssynk mellan konton ingår inte. Privat meddelandehistorik, sparade inlägg och alla Mastodon-inställningar speglas inte i Nolto. Federerade direktmeddelanden stöds inte. AT Protocol, som används av Bluesky, är ett separat protokoll och ersätter inte Mastodon-kompatibilitet.",
+      "accountsAreNotFully": "Privata meddelanden, sparade inlägg och inställningar stannar där de är och skickas aldrig mellan nätverken. Inlägg från en organisations sida stannar på Nolto. På profilen för någon på ett annat nätverk ser du de inlägg som har nått Nolto, inte hela historiken.",
       "otherServersMayRetain": "Offentligt innehåll kan lagras på andra servrar. Att stänga av federation tar inte bort redan mottagna kopior. När din federerade adress har publicerats är användarnamnet beständigt.",
       "readThePrivacyPolicy": "Läs integritetspolicyn",
       "mastodonAccountMigrationGuide": "Mastodons guide till kontoflytt",
@@ -2976,7 +2983,9 @@
       "ingaSvarAnnuBli": "Inga svar ännu. Bli först att svara!",
       "inlaggetHittadesInte": "Inlägget hittades inte",
       "inlagg": "Inlägg",
-      "skrivEttSvar": "Skriv ett svar..."
+      "skrivEttSvar": "Skriv ett svar...",
+      "replies_one": "{{count}} svar",
+      "replies_other": "{{count}} svar"
     },
     "instances": {
       "utforskaNatverketAvAnslutna": "Utforska servrarna som Nolto utbyter offentliga inlägg med.",
@@ -3016,7 +3025,8 @@
       "andraRost": "Ändra röst",
       "okantAlternativ": "Okänt alternativ",
       "rostar": "Röstar...",
-      "rosta": "Rösta"
+      "rosta": "Rösta",
+      "avslutad": "Avslutad"
     },
     "pollCreator": {
       "omrostningsalternativ": "Omröstningsalternativ",
@@ -3986,7 +3996,7 @@
         ],
         [
           "Offentlig profil och federation",
-          "Profilen och offentliga inlägg kan läsas av andra. Om du aktiverar federation kan profil, profilbilder, inlägg, reaktioner och följarrelationer skickas till andra servrar via ActivityPub. Din adress, användarnamn@nolto.social, gör profilen sökbar via WebFinger. Mottagare kan finnas utanför EU/EES. Offentlig publicering är inte en garanti för att andra servrar raderar sina kopior när du ändrar eller tar bort något i Nolto."
+          "Profilen och offentliga inlägg kan läsas av andra. Om du aktiverar federation kan profil, profilbilder, inlägg, reaktioner och följarrelationer skickas till andra servrar via ActivityPub. Din adress, användarnamn@nolto.social, gör profilen sökbar via WebFinger. Mottagare kan finnas utanför EU/EES. Offentlig publicering är inte en garanti för att andra servrar raderar sina kopior när du ändrar eller tar bort något i Nolto. Röster i omröstningar på en annan server skickas till den servern. Om du ansluter ditt konto till Bluesky skickas samma offentliga innehåll till Bridgy Fed, en fristående tjänst som publicerar det på Blueskys nätverk. Nolto lagrar i sin tur offentliga profiler och inlägg som andra servrar skickar hit."
         ],
         [
           "Inloggning via Bluesky",
@@ -4412,5 +4422,55 @@
   },
   "report": {
     "illegalDSA": "Anmäl olagligt innehåll (DSA)"
+  },
+  "remoteAccounts": {
+    "signInToFind": "Logga in för att hitta personer på andra nätverk.",
+    "signIn": "Logga in",
+    "looking": "Letar efter {{address}} …",
+    "openResult": "Öppna inlägget",
+    "findOnBluesky": "Hitta {{address}} på Bluesky",
+    "searchHint": "Personer på andra nätverk hittar du med deras adress, till exempel anna@mastodon.social eller anna.bsky.social.",
+    "opening": "Öppnar …",
+    "search": "Sök på Nolto",
+    "followsYou": "Följer dig",
+    "signInToFollow": "Logga in för att följa",
+    "follow": "Följ",
+    "unfollow": "Sluta följa",
+    "cancelRequest": "Avbryt förfrågan",
+    "block": "Blockera",
+    "unblock": "Häv blockering",
+    "openOriginal": "Öppna originalprofilen",
+    "pending": "Väntar på att den andra servern ska godkänna.",
+    "blockedNote": "Du har blockerat det här kontot.",
+    "somePosts": "Här syns bara inlägg som har nått Nolto. Resten finns på originalprofilen.",
+    "noPosts": "Inga inlägg från det här kontot har nått Nolto än. Följ det för att få nya.",
+    "openSettings": "Öppna inställningar",
+    "problems": {
+      "not_found": "Inget hittades på den adressen. Kontrollera stavningen.",
+      "bluesky_not_bridged": "Det här Bluesky-kontot går inte att nå härifrån än. Den som har kontot behöver först följa @ap.brid.gy på Bluesky.",
+      "blocked": "Kontot eller dess server är blockerad på Nolto.",
+      "no_actor": "Öppna först ditt konto för andra nätverk i profilinställningarna.",
+      "too_many": "För många försök. Försök igen om en stund.",
+      "unavailable": "Den andra servern svarade inte. Försök igen senare."
+    }
+  },
+  "openNetworks": {
+    "title": "Ditt konto på andra nätverk",
+    "activityPub": "Personer på Mastodon och andra öppna nätverk kan följa dig, svara, gilla och dela. Du kan göra detsamma med dem.",
+    "yourAddress": "Din adress:",
+    "permanent": "Din offentliga profil och dina offentliga inlägg skickas då till andra servrar, som kan behålla kopior. Användarnamnet går sedan inte att ändra.",
+    "turnOn": "Öppna mitt konto",
+    "bluesky": "Dina offentliga inlägg syns även på Bluesky, och svar, gillningar och delningar därifrån kommer tillbaka till Nolto. Inlägg äldre än två veckor, ändringar och omröstningar följer inte med.",
+    "needsOpen": "Öppna först ditt konto här ovanför.",
+    "needsPicture": "Lägg först till en profilbild. Bryggan kräver det.",
+    "nameDoesNotFit": "Bluesky godtar inte användarnamn som börjar eller slutar med understreck.",
+    "turnOnBluesky": "Anslut till Bluesky",
+    "blueskyPending": "Väntar på svar från bryggan. Där kommer du att heta",
+    "blueskyOn": "Du är ansluten. På Bluesky heter du",
+    "turnOffBluesky": "Koppla från Bluesky",
+    "bridgeNotice": "Kopplingen går genom Bridgy Fed, en fristående tjänst som Nolto inte driver. Den får samma offentliga inlägg som andra servrar.",
+    "aboutBridge": "Om Bridgy Fed",
+    "guide": "Så fungerar Nolto med andra nätverk",
+    "failed": "Ändringen gick inte att göra. Försök igen om en stund."
   }
 }

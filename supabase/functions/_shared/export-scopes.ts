@@ -15,6 +15,7 @@ export const exportScopes: readonly { table: string; columns: string; owners: re
   { table: "article_authors", columns: "id,article_id,user_id,is_primary,can_edit,created_at", owners: ["user_id"] },
   { table: "notifications", columns: "id,recipient_id,actor_id,read,created_at,type,content,object_id,object_type", owners: ["recipient_id"] },
   { table: "user_blocks", columns: "id,blocker_id,blocked_user_id,created_at,reason", owners: ["blocker_id"] },
+  { table: "remote_blocks", columns: "id,user_id,actor_url,created_at", owners: ["user_id"] },
   { table: "user_consents", columns: "id,user_id,consented_at,withdrawn_at,consent_type,version", owners: ["user_id"] },
   { table: "events", columns: "id,user_id,start_date,end_date,is_online,max_attendees,created_at,updated_at,title,description,location,cover_image_url,meeting_url,visibility", owners: ["user_id"] },
   { table: "event_rsvps", columns: "id,event_id,user_id,created_at,status", owners: ["user_id"] },

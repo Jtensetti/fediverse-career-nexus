@@ -1,7 +1,7 @@
 import { userFacingErrorMessage } from '@/lib/userFacingError';
 import { intlLocale } from "@/lib/locale";
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -56,12 +56,23 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { SEOHead } from "@/components/common/SEOHead";
+import { getNoltoInstanceDomain } from "@/lib/federation";
+import RemoteProfile from "./RemoteProfile";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ShareProfileCard } from "@/components/profile/ShareProfileCard";
 import SimpleMarkdown from "@/components/common/SimpleMarkdown";
 import { getSectionVisibility, getSectionAccess, type SectionVisibilityMap, type SectionVisibility, type ProfileSection } from "@/services/profile/sectionVisibilityService";
 import { isSectionShown } from "@/services/profile/sectionAccess";
 import SectionVisibilityToggle from "@/components/settings/SectionVisibilityToggle";
+
+/** /profile/name is a member; /profile/name@server is an account on another server, unless the server is Nolto itself. */
+const ProfileRoute = () => {
+  const handle = useParams().usernameOrId?.replace(/^@/, "") ?? "";
+  const [username, server] = handle.split("@");
+  if (!server) return <ProfilePage />;
+  if (server.toLowerCase() === getNoltoInstanceDomain()) return <Navigate to={`/profile/${username}`} replace />;
+  return <RemoteProfile key={handle} handle={handle} />;
+};
 
 const ProfilePage = () => {
   const { usernameOrId } = useParams();
@@ -970,4 +981,4 @@ const ProfilePage = () => {
   );
 };
 
-export default ProfilePage;
+export default ProfileRoute;

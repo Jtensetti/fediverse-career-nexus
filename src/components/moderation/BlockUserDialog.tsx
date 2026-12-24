@@ -13,12 +13,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { blockUser } from "@/services/moderation/blockService";
+import { sendRemoteAction } from "@/services/federation/remoteAccounts";
 
 import { useTranslation } from "react-i18next";
 interface BlockUserDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId: string;
+  userId?: string;
+  /** An account on another server; its server is told about the block. */
+  remoteActorUrl?: string;
   userName?: string;
   onBlocked?: () => void;
 }
@@ -27,6 +30,7 @@ export default function BlockUserDialog({
   open,
   onOpenChange,
   userId,
+  remoteActorUrl,
   userName,
   onBlocked,
 }: BlockUserDialogProps) {
@@ -36,7 +40,8 @@ export default function BlockUserDialog({
 
   const handleBlock = async () => {
     setIsBlocking(true);
-    const success = await blockUser(userId, reason || undefined);
+    const success = remoteActorUrl ? await sendRemoteAction(remoteActorUrl, "block").then(() => true, () => false)
+      : !!userId && await blockUser(userId, reason || undefined);
 
     if (success) {
       toast.success(tx("reviewUI.userBlocked"));
@@ -67,7 +72,7 @@ export default function BlockUserDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        {!remoteActorUrl && <div className="space-y-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="reason">{tx("ui.blockUserDialog.anledningValfritt")}</Label>
             <Textarea
@@ -78,7 +83,7 @@ export default function BlockUserDialog({
               rows={3}
             />
           </div>
-        </div>
+        </div>}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

@@ -1,4 +1,5 @@
 import BlueskySignIn from '@/components/auth/BlueskySignIn';
+import OpenNetworks from "@/components/settings/OpenNetworks";
 import MastodonConnection from "@/components/settings/MastodonConnection";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -1176,6 +1177,7 @@ const ProfileEditPage = () => {
 
             <DataExportSection />
 
+            <OpenNetworks />
             <MastodonConnection />
             <BlueskySignIn link />
             <AccountMigrationSection />

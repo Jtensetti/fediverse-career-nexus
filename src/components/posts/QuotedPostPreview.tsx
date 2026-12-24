@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Repeat2 } from "lucide-react";
 import { stripHtml } from "@/lib/linkify";
+import { getProxiedMediaUrl } from "@/lib/mediaProxy";
 
 import { tx } from "@/i18n/tx";
 interface ActorInfo {
@@ -16,8 +17,8 @@ interface ActorInfo {
 interface QuotedPostContent {
   id?: string;
   content?: string;
-  actor?: ActorInfo | string;
-  attributedTo?: ActorInfo | string;
+  summary?: string;
+  actor?: ActorInfo;
   attachment?: Array<{ url?: string; mediaType?: string }>;
   published?: string;
 }
@@ -27,52 +28,16 @@ interface QuotedPostPreviewProps {
   className?: string;
 }
 
-// Extract username from an actor URL like "https://nolto.social/functions/v1/actor/username"
-function extractUsernameFromUrl(url: string): string | null {
-  try {
-    // Handle actor URLs like /actor/username or /users/username
-    const match = url.match(/\/(?:actor|users|u)\/([^\/\?#]+)$/i);
-    return match ? match[1] : null;
-  } catch {
-    return null;
-  }
-}
-
-// Normalize actor data which could be an object or a string URL
-function normalizeActorInfo(actor: ActorInfo | string | undefined): { name: string; username: string; avatarUrl?: string } {
-  if (!actor) {
-    return { name: 'Unknown', username: 'unknown' };
-  }
-  
-  // If actor is an object with data
-  if (typeof actor === 'object') {
-    const name = actor.name || actor.preferredUsername || 'Unknown';
-    const username = actor.preferredUsername || 'unknown';
-    const avatarUrl = actor.icon?.url;
-    return { name, username, avatarUrl };
-  }
-  
-  // If actor is a string (URL), try to extract username from it
-  if (typeof actor === 'string') {
-    const extractedUsername = extractUsernameFromUrl(actor);
-    if (extractedUsername) {
-      return { name: extractedUsername, username: extractedUsername };
-    }
-  }
-  
-  return { name: 'Unknown', username: 'unknown' };
-}
-
 export function QuotedPostPreview({ quotedPost, className }: QuotedPostPreviewProps) {
-  // Try actor first, then attributedTo (ActivityPub can use either)
-  const actorData = quotedPost.actor || quotedPost.attributedTo;
-  const { name: authorName, username: authorUsername, avatarUrl } = normalizeActorInfo(actorData);
-  const postId = quotedPost.id;
-  
-  const text = stripHtml(quotedPost.content || '');
+  const { actor, id: postId } = quotedPost;
+  const authorName = actor?.name || actor?.preferredUsername || tx("profilePage.unknownUser");
+  const avatarUrl = getProxiedMediaUrl(actor?.icon?.url ?? '') || undefined;
+  // A content warning stands in for the text, and for the picture, until the post is opened.
+  const warning = quotedPost.summary;
+  const text = warning || stripHtml(typeof quotedPost.content === 'string' ? quotedPost.content : '');
   const truncatedContent = text.length > 200 ? text.slice(0, 200) + '…' : text;
 
-  const firstImage = quotedPost.attachment?.find(a => a.mediaType?.startsWith('image/'))?.url;
+  const firstImage = warning ? undefined : (Array.isArray(quotedPost.attachment) ? quotedPost.attachment : []).find(a => typeof a.url === 'string' && a.mediaType?.startsWith('image/'))?.url;
 
   const content = (
     <Card className={`border border-border/50 bg-muted/30 hover:bg-muted/50 transition-colors ${className || ''}`}>
@@ -88,7 +53,7 @@ export function QuotedPostPreview({ quotedPost, className }: QuotedPostPreviewPr
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 text-sm">
               <span className="font-medium truncate">{authorName}</span>
-              <span className="text-muted-foreground truncate">@{authorUsername}</span>
+              {actor?.preferredUsername && <span className="text-muted-foreground truncate">@{actor.preferredUsername}</span>}
             </div>
             
             {truncatedContent && (
@@ -100,7 +65,7 @@ export function QuotedPostPreview({ quotedPost, className }: QuotedPostPreviewPr
             {firstImage && (
               <div className="mt-2 rounded-md overflow-hidden max-h-32">
                 <PublicImage
-                  src={firstImage} 
+                  src={getProxiedMediaUrl(firstImage)}
                   alt={tx("ui.quotedPostPreview.postAttachment")} 
                   className="w-full h-full object-cover"
                 />

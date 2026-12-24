@@ -123,6 +123,14 @@ const EMOJI: Record<string, string> = {
 };
 const describe = (type: string, content: string | null) => type === "endorsement" ? (content || "endorsed your skill") : DESCRIPTIONS[type] ?? "sent you a notification";
 
+/** People on other servers have no account here; the notification itself names them. */
+function remoteName(content: string | null): string | null {
+  try {
+    const name = JSON.parse(content ?? "")?.remote?.name;
+    return typeof name === "string" ? name.slice(0, 100) : null;
+  } catch { return null; }
+}
+
 function escapeHtml(text: string) {
   const map: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
   return text.replace(/[&<>"']/g, m => map[m]);
@@ -142,7 +150,7 @@ export function buildDigestEmail(items: DigestNotification[], names: Map<string,
               <table cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
                 <td width="40" style="vertical-align: top; padding-right: 12px;"><span style="font-size: 20px;">${EMOJI[n.type] ?? "🔔"}</span></td>
                 <td style="vertical-align: top;">
-                  <p style="margin: 0; font-size: 15px; color: #1a1a1a; line-height: 1.4;"><strong>${escapeHtml((n.actor_id && names.get(n.actor_id)) || "Someone")}</strong> ${escapeHtml(describe(n.type, n.content))}</p>
+                  <p style="margin: 0; font-size: 15px; color: #1a1a1a; line-height: 1.4;"><strong>${escapeHtml((n.actor_id ? names.get(n.actor_id) : remoteName(n.content)) || "Someone")}</strong> ${escapeHtml(describe(n.type, n.content))}</p>
                   <p style="margin: 4px 0 0 0; font-size: 13px; color: #6a6a6a;">${timeAgo(Date.parse(n.created_at), now)}</p>
                 </td></tr></table>
             </td></tr>`).join("");

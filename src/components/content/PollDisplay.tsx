@@ -17,9 +17,11 @@ interface PollDisplayProps {
   pollId: string;
   content: Record<string, unknown>;
   className?: string;
+  /** Counted by another server, where a vote is final. */
+  remote?: boolean;
 }
 
-export function PollDisplay({ pollId, content, className }: PollDisplayProps) {
+export function PollDisplay({ pollId, content, className, remote }: PollDisplayProps) {
   const { user } = useAuth();
   const [results, setResults] = useState<PollResults | null>(null);
   const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
@@ -55,7 +57,7 @@ export function PollDisplay({ pollId, content, className }: PollDisplayProps) {
   }, [rawOptions, i18nInstance.language]);
   
   const endTime = pollContent?.endTime as string | undefined;
-  const isClosed = endTime ? new Date(endTime) < new Date() : false;
+  const isClosed = !!pollContent?.closed || (endTime ? new Date(endTime) < new Date() : false);
   
   const hasValidOptions = options && options.length > 0;
 
@@ -115,7 +117,7 @@ export function PollDisplay({ pollId, content, className }: PollDisplayProps) {
   const getTimeRemaining = () => {
     if (!endTime) return null;
     const end = new Date(endTime);
-    if (end < new Date()) return "Avslutad";
+    if (end < new Date()) return tx("ui.pollDisplay.avslutad");
     return formatDistanceToNow(end, { addSuffix: true, locale: dateLocale() });
   };
 
@@ -243,7 +245,7 @@ export function PollDisplay({ pollId, content, className }: PollDisplayProps) {
           <span className="text-xs text-muted-foreground">{tx("ui.pollDisplay.loggaInForAtt")}</span>
         )}
 
-        {hasVoted && !isClosed && (
+        {hasVoted && !isClosed && !remote && (
           <Button
             variant="ghost"
             size="sm"

@@ -9,6 +9,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import AddressLookup from "@/components/federation/AddressLookup";
+import { networkAddress } from "@/lib/federation";
 import { SEOHead } from "@/components/common/SEOHead";
 import Navbar from "@/components/layout/Navbar";
 import { advancedSearchService, AdvancedProfileResult, AdvancedSearchFilters } from "@/services/search/advancedSearchService";
@@ -213,6 +215,8 @@ export default function Search() {
               </TabsList>
 
               <TabsContent value="people" className="mt-0">
+                <AddressLookup key={submittedQuery} text={submittedQuery} />
+                {!submittedQuery && <p className="mb-4 text-sm text-muted-foreground">{t("remoteAccounts.searchHint")}</p>}
                 {isLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -247,7 +251,7 @@ export default function Search() {
                       </Link>
                     ))}
                   </div>
-                ) : hasActiveFilters ? (
+                ) : networkAddress(submittedQuery) ? null : hasActiveFilters ? (
                   <Card>
                     <CardContent className="py-12 text-center">
                       <SearchIcon className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

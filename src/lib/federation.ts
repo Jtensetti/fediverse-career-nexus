@@ -40,3 +40,16 @@ export const formatFederatedHandle = (
   // For local users, always use the Nolto domain
   return `@${username}@${getNoltoInstanceDomain()}`;
 };
+
+/** The page here for a member (`name`) or an account on another server (`name@server`). */
+export const profilePath = (handle: string): string => `/profile/${encodeURIComponent(handle).replace('%40', '@')}`;
+
+const ACCOUNT = /^@?[^@\s/]+@[^@\s/]+\.[^@\s/.]{2,}$/;
+const BLUESKY = /^@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+/** What a search text can point at outside Nolto: user@server, a link, or a Bluesky handle such as anna.bsky.social. */
+export function networkAddress(text: string): { address: string; certain: boolean } | null {
+  const address = text.trim();
+  if (ACCOUNT.test(address) || /^https:\/\/\S+$/.test(address)) return { address, certain: true };
+  // Any domain name can be a Bluesky handle, but "node.js" is more likely a search word: that one is only looked up on request.
+  return BLUESKY.test(address) ? { address: address.replace(/^@/, ""), certain: address.endsWith(".bsky.social") } : null;
+}

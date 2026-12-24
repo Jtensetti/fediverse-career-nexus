@@ -13,7 +13,6 @@ Deno.serve(adminHandler(async req => {
   const jobs = {
     federationLogs: expired("federation_request_logs").lt("timestamp", daysAgo(30)),
     processedQueue: expired("federation_queue_partitioned").eq("status", "processed").lt("processed_at", daysAgo(7)),
-    expiredCache: expired("remote_actors_cache").lt("expires_at", daysAgo(0)),
     // A null acknowledged_at never compares as older, so unread alerts stay.
     oldAlerts: expired("federation_alerts").lt("acknowledged_at", daysAgo(30)),
   };
@@ -23,5 +22,8 @@ Deno.serve(adminHandler(async req => {
     if (error) throw error;
     results[name] = count || 0;
   }
+  const { data: unusedProfiles, error } = await db.rpc("cleanup_expired_actor_cache", { p_dry_run: dryRun === true });
+  if (error) throw error;
+  results.expiredCache = unusedProfiles;
   return jsonResponse({ success: true, dryRun, results, totalCleaned: Object.values(results).reduce((a, b) => a + b, 0) });
 }));

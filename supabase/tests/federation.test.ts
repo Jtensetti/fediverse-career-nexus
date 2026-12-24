@@ -6,7 +6,7 @@ import { requestAddress } from "../functions/_shared/outbound-budget.ts";
 import { generateRsaKeyPair, signRequest, verifySignature, parseSignatureHeader, fetchPublicKey } from "../functions/_shared/http-signature.ts";
 import { remoteUrl, isPublicAddress, readBody } from "../functions/_shared/remote-fetch.ts";
 import { pkceChallenge } from "../functions/_shared/oauth.ts";
-import { isPublic, localCreate, PUBLIC } from "../functions/_shared/local-content.ts";
+import { isPublic, localActivity, PUBLIC } from "../functions/_shared/local-content.ts";
 import gateway from '../../deploy/nolto-gateway.mjs';
 
 Deno.env.set("FEDERATION_DOMAIN", "nolto.social");
@@ -42,6 +42,8 @@ Deno.test("WebFinger subject and self link agree; rel filters omit other links",
   assert.equal(doc.subject, "acct:alice@nolto.social");
   assert.deepEqual(doc.links, [{ rel: "self", type: "application/activity+json", href: buildActorUrl("alice") }]);
   assert.deepEqual(createWebFingerDocument("alice", ["unknown"]).links, []);
+  assert.deepEqual(createWebFingerDocument("alice", ["http://ostatus.org/schema/1.0/subscribe"]).links,
+    [{ rel: "http://ostatus.org/schema/1.0/subscribe", template: `${getSiteUrl()}/authorize_interaction?uri={uri}` }]);
 });
 Deno.test("Actor documents carry a real owned key, escaped biography and matching collections", () => {
   const doc = createActorDocument({ username: "alice", bio: '<script>alert("x")</script>' }, { public_key: "-----BEGIN PUBLIC KEY-----\ntest\n-----END PUBLIC KEY-----", created_at: "2026-09-21T00:00:00Z" });
@@ -117,7 +119,7 @@ Deno.test("HTTP signatures survive a host rewrite but reject body/path/date/head
 });
 Deno.test("Local Create wrappers become resolvable public objects, without reusing backend URLs", () => {
   const row = { id: "11111111-1111-4111-8111-111111111111", created_at: "2026-09-21T00:00:00Z", content: { type: "Create", object: { type: "Note", content: "Hello <script>\nWorld", to: [PUBLIC], actor: { id: "internal" } } } };
-  const activity = localCreate(row, "alice");
+  const activity = localActivity(row, "alice");
   assert.equal(isPublic(row.content), true);
   assert.equal(isPublic({ type: "Note", to: ["https://nolto.social/functions/v1/actor/bob"] }), false);
   assert.equal(activity.object.id, `https://nolto.social/functions/v1/objects/${row.id}`);

@@ -1,76 +1,87 @@
 import { outboundBudget } from "../_shared/outbound-budget.ts";
-import { userHandler, requestBody } from "../_shared/user-auth.ts";
+import { HttpError, userHandler, requestBody } from "../_shared/user-auth.ts";
 import { serviceClient, jsonResponse } from "../_shared/local-actor.ts";
 import { buildActorUrl, buildActivityId } from "../_shared/federation-urls.ts";
-import { remoteFetch, readJson, remoteUrl } from "../_shared/remote-fetch.ts";
-import { cacheRemoteActor } from "../_shared/remote-actors.ts";
+import { remoteUrl } from "../_shared/remote-fetch.ts";
+import { cacheRemoteActor, enqueue, isBlockedByNolto, resolveAccount } from "../_shared/remote-actors.ts";
 import { fetchActorAs, signedFetch } from "../_shared/http-signature.ts";
+import { CONTEXT } from "../_shared/local-content.ts";
 
-async function resolveAccount(acct: string): Promise<string> {
-  const match = /^@?([^@\s]+)@([^@\s/]+)$/.exec(acct.trim());
-  if (!match) throw new Error("Use username@server for an account address");
-  const domain = remoteUrl(`https://${match[2]}`).hostname;
-  const url = new URL(`https://${domain}/.well-known/webfinger`);
-  url.searchParams.set("resource", `acct:${match[1]}@${domain}`);
-  const document = await readJson(await remoteFetch(url.toString(), { headers: { Accept: "application/jrd+json" } }));
-  const link = document.links?.find((link: { rel?: string; type?: string }) =>
-    link.rel === "self" && (link.type === "application/activity+json" || link.type?.startsWith("application/ld+json")));
-  if (typeof link?.href !== "string") throw new Error("No ActivityPub actor found");
-  return remoteUrl(link.href).href;
+type Db = ReturnType<typeof serviceClient>;
+type Relation = { db: Db; actorId: string; userId: string; actorUrl: string; target: string };
+const must = <T extends { error: unknown }>(result: T): T => { if (result.error) throw result.error; return result; };
+
+const activity = ({ actorUrl, target }: Relation, type: string, id: string, object: unknown = target) =>
+  ({ "@context": CONTEXT, id, type, actor: actorUrl, object, to: [target] });
+/** Embeds the original, without its own context and audience. */
+const undo = (relation: Relation, type: string, id: string) =>
+  enqueue(relation.db, relation.actorId, activity(relation, "Undo", buildActivityId(), { id, type, actor: relation.actorUrl, object: relation.target }));
+const followRow = async ({ db, actorId, target }: Relation) => must(await db.from("outgoing_follows")
+  .select("id, status, follow_activity_id").eq("local_actor_id", actorId).eq("remote_actor_url", target).maybeSingle()).data;
+
+async function unblock(relation: Relation) {
+  const { db, userId, target } = relation;
+  const { data: removed } = must(await db.from("remote_blocks").delete().eq("user_id", userId).eq("actor_url", target).select("activity_id").maybeSingle());
+  if (removed) await undo(relation, "Block", removed.activity_id);
 }
+
+/** Leaving never depends on the other server answering: the worker delivers the message and retries. */
+async function unfollow(relation: Relation) {
+  const existing = await followRow(relation);
+  if (!existing) return;
+  must(await relation.db.from("outgoing_follows").delete().eq("id", existing.id));
+  await undo(relation, "Follow", existing.follow_activity_id || buildActivityId());
+}
+
+async function block(relation: Relation) {
+  const { db, actorId, userId, target } = relation, id = buildActivityId();
+  const { data: added } = must(await db.from("remote_blocks").upsert({ user_id: userId, actor_url: target, activity_id: id },
+    { onConflict: "user_id,actor_url", ignoreDuplicates: true }).select("id"));
+  must(await db.from("actor_followers").delete().eq("local_actor_id", actorId).eq("follower_actor_url", target));
+  must(await db.from("outgoing_follows").delete().eq("local_actor_id", actorId).eq("remote_actor_url", target));
+  if (added?.length) await enqueue(db, actorId, activity(relation, "Block", id));
+}
+
+async function follow(relation: Relation) {
+  const { db, actorId, target } = relation;
+  if (await isBlockedByNolto(db, target)) throw new HttpError(403, "This account is blocked by the instance");
+  const remote = await fetchActorAs(actorId, target);
+  await cacheRemoteActor(db, target, remote);
+  await unblock(relation);
+  const existing = await followRow(relation);
+  if (existing?.status === "accepted") return "accepted";
+  const id = existing?.follow_activity_id || buildActivityId();
+  // Save before delivering: Mastodon may send Accept before the POST returns.
+  must(await db.from("outgoing_follows").upsert({ local_actor_id: actorId, remote_actor_url: target,
+    follow_activity_id: id, status: "pending", updated_at: new Date().toISOString() }, { onConflict: "local_actor_id,remote_actor_url" }));
+  const response = await signedFetch(remote.inbox, { method: "POST", body: JSON.stringify(activity(relation, "Follow", id)) }, actorId);
+  await response.body?.cancel();
+  if (!response.ok) throw new Error(`The remote server answered ${response.status}`);
+  return (await followRow(relation))?.status ?? "pending";
+}
+
+const ACTIONS: Record<string, (relation: Relation) => Promise<string | void>> = { follow, unfollow, block, unblock };
 
 Deno.serve(userHandler(async (req, { user }) => {
   const db = serviceClient();
   await outboundBudget(db, "send-follow", user.id, 30);
-  const body = await requestBody(req, 4096);
+  const { localActorId, remoteActorUrl, acct, action = "follow" } = await requestBody(req, 4096);
+  if (typeof action !== "string" || !Object.hasOwn(ACTIONS, action)) throw new HttpError(400, "Invalid action");
+  let query = db.from("actors").select("id, preferred_username, moved_to").eq("user_id", user.id).eq("is_remote", false).eq("status", "active");
+  if (localActorId !== undefined) query = query.eq("id", localActorId);
+  const { data: actor } = must(await query.maybeSingle());
+  if (!actor || actor.moved_to) throw new HttpError(403, "You do not own an active local actor");
   try {
-    const { localActorId, remoteActorUrl: requestedUrl, acct, action = "follow" } = body;
-    if (typeof action !== "string" || !["follow", "unfollow"].includes(action)) return jsonResponse({ error: "Invalid action" }, 400);
-    const { data: actor, error } = await db.from("actors").select("id, preferred_username, moved_to")
-      .eq("id", localActorId).eq("user_id", user.id).eq("is_remote", false).eq("status", "active").maybeSingle();
-    if (error) throw error;
-    if (!actor || actor.moved_to) return jsonResponse({ error: "You do not own an active local actor" }, 403);
-    const remoteActorUrl = typeof requestedUrl === "string" ? requestedUrl : typeof acct === "string" ? await resolveAccount(acct) : null;
-    if (!remoteActorUrl) return jsonResponse({ error: "An account address or actor URL is required" }, 400);
-    if (remoteActorUrl === buildActorUrl(actor.preferred_username)) return jsonResponse({ error: "You cannot follow yourself" }, 400);
-    const target = remoteUrl(remoteActorUrl);
-    const { data: domainBlock, error: domainBlockError } = await db.from("blocked_domains").select("status").eq("host", target.hostname).maybeSingle();
-    const { data: actorBlock, error: actorBlockError } = await db.from("blocked_actors").select("status").eq("actor_url", remoteActorUrl).maybeSingle();
-    if (domainBlockError || actorBlockError) throw domainBlockError || actorBlockError;
-    if (action === "follow" && (domainBlock?.status === "blocked" || actorBlock?.status === "blocked")) return jsonResponse({ error: "This account is blocked by the instance" }, 403);
-    const remoteActor = await fetchActorAs(actor.id, remoteActorUrl);
-    const { data: existing, error: lookupError } = await db.from("outgoing_follows")
-      .select("id, status, follow_activity_id").eq("local_actor_id", actor.id).eq("remote_actor_url", remoteActorUrl).maybeSingle();
-    if (lookupError) throw lookupError;
-    if (action === "follow" && existing?.status === "accepted") return jsonResponse({ success: true, action, delivered: true });
-    if (action === "unfollow" && !existing) return jsonResponse({ success: true, action, delivered: true });
+    if (typeof remoteActorUrl !== "string" && typeof acct !== "string") throw new HttpError(400, "An account address or actor URL is required");
+    const target = remoteUrl(typeof remoteActorUrl === "string" ? remoteActorUrl : await resolveAccount(acct as string)).href;
     const actorUrl = buildActorUrl(actor.preferred_username);
-    const followId = existing?.follow_activity_id || buildActivityId();
-    const follow = { id: followId, type: "Follow", actor: actorUrl, object: remoteActorUrl };
-    const activity = {
-      "@context": "https://www.w3.org/ns/activitystreams",
-      ...(action === "unfollow" ? { id: buildActivityId(), type: "Undo", actor: actorUrl, object: follow } : follow),
-      to: [remoteActorUrl],
-    };
-    if (action === "follow") {
-      // Save before delivering: Mastodon may send Accept before the POST returns.
-      const { error: saveError } = await db.from("outgoing_follows").upsert({
-        local_actor_id: actor.id, remote_actor_url: remoteActorUrl,
-        follow_activity_id: followId, status: "pending", updated_at: new Date().toISOString(),
-      }, { onConflict: "local_actor_id,remote_actor_url" });
-      if (saveError) throw saveError;
-    }
-    const response = await signedFetch(remoteActor.inbox, { method: "POST", body: JSON.stringify(activity) }, actor.id);
-    if (!response.ok) return jsonResponse({ error: "The remote server did not accept the request. You can retry.", status: response.status }, 502);
-    if (action === "unfollow" && existing) {
-      const { error } = await db.from("outgoing_follows").delete().eq("id", existing.id);
-      if (error) throw error;
-    }
-    // The follow has already been delivered; a failed cache write must not report it as failed.
-    await cacheRemoteActor(db, remoteActorUrl, remoteActor).catch(() => console.warn("Could not cache the followed account"));
-    return jsonResponse({ success: true, action, activityId: activity.id, delivered: true }, 202);
+    if (target === actorUrl) throw new HttpError(400, "You cannot follow yourself");
+    if (target.length > 2048) throw new HttpError(400, "The address is too long");
+    const status = await ACTIONS[action]({ db, actorId: actor.id, userId: user.id, actorUrl, target });
+    return jsonResponse({ success: true, action, ...(status ? { status } : {}) }, 202);
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error("Follow request failed", error);
-    return jsonResponse({ error: "Could not send the follow request. Check the account address and retry." }, 502);
+    throw new HttpError(502, "Could not send the request. Check the account address and retry.");
   }
 }));

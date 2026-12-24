@@ -22,8 +22,9 @@ const translations = JSON.parse(readFileSync(new URL('../src/i18n/locales/sv.jso
 const translate = key => key.split('.').reduce((value, part) => value?.[part], translations) ?? key;
 const mocks = {
   '@/contexts/AuthContext': 'export const useAuth=()=>({user:{id:"owner"}});',
-  '@/services/posts/postService': 'export const deletePost=async id=>{globalThis.postCardTest.deleted.push(id);};',
+  '@/services/posts/postService': 'export const deletePost=async id=>{globalThis.postCardTest.deleted.push(id);};export const undoRepost=async()=>{};',
   '@/services/posts/postReplyService': `
+    export const replyAuthorPath=reply=>"/profile/"+reply.author.username;
     export const getPostReplies=async()=>globalThis.postCardTest.replies.map(reply=>({...reply}));
     export const createPostReply=async(...args)=>{
       globalThis.postCardTest.replyCalls.push(args);

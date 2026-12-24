@@ -47,7 +47,7 @@ Inbox E2EE has no forward secrecy or key-rotation/recovery workflow. Losing the 
 
 Account exports fail above their configured size/row limits and require assisted handling; they are not a single cross-table point-in-time snapshot. Large federation fan-out, independent Auth/Storage failures and deletion backlog need hosted load and recovery tests.
 
-True per-user Bluesky accounts such as `name.nolto.social` require a PDS and account provisioning. No PDS is deployed. The operator has a zero budget and has ruled out a server that costs money; no paid hosting purchase is planned. Existing Bluesky sign-in remains a separate identity-linking feature. `ATPROTO_DID` is unset.
+True per-user Bluesky accounts such as `name.nolto.social` require a PDS and account provisioning. An AT Protocol server answers at `pds.nolto.social`, but it runs an outdated version, holds no accounts and nothing in Nolto uses it. The operator has a zero budget and has ruled out a server that costs money; no paid hosting purchase is planned. Members reach Bluesky through Bridgy Fed instead (see [two-way federation](two-way-federation.md)). Existing Bluesky sign-in remains a separate identity-linking feature. `ATPROTO_DID` is unset.
 
 ## Federation routing
 
@@ -70,7 +70,7 @@ node scripts/check-federation.mjs jonatan_tensetti@nolto.social
 
 The Worker intercepts discovery, nodeinfo, `/functions/v1/*`, `/api/v1/*`, `/api/v2/*`, `/oauth/token` and `/oauth/revoke`; other navigation goes to the existing origin without changing the browser's canonical origin. This keeps OAuth callbacks and browser-bound state on nolto.social. Signed inbox request bodies and Signature/Digest headers are preserved; untrusted forwarded-host input is dropped. No Supabase service key belongs in the Worker.
 
-Do not report full Mastodon interoperability: signed Follow / Accept / Note / reply / Like / Undo exchanges with an independent peer remain unverified, and client API features listed below are unsupported. WebFinger is discovery, not a login protocol. The experimental Mastodon client API and OAuth server are open to all Nolto accounts; user-specific operations require explicit consent and a scoped user token. Bluesky sign-in establishes identity in Nolto; it does not by itself provision a PDS account, publish posts or bridge likes between protocols.
+Do not report full Mastodon interoperability: signed Follow / Accept / Note / reply / Like / Undo exchanges with an independent peer remain unverified, and client API features listed below are unsupported. WebFinger is discovery, not a login protocol. The experimental Mastodon client API and OAuth server are open to all Nolto accounts; user-specific operations require explicit consent and a scoped user token. Bluesky sign-in establishes identity in Nolto; it does not by itself provision a PDS account, publish posts or bridge likes between protocols; the member turns the bridge on separately.
 
 ## Prepared post images and profile import
 

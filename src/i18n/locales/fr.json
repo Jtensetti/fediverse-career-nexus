@@ -307,10 +307,9 @@
     "replyToPost": "Répondre à la publication",
     "boostPost": "Partager la publication",
     "removeBoost": "Retirer le boost",
-    "fromInstance": "De",
-    "instanceOnProbation": "Serveur en cours d'examen",
-    "blockedInstance": "Serveur bloqué",
-    "companyPage": "Page de l'organisation"
+    "companyPage": "Page de l'organisation",
+    "openOriginal": "Ouvrir l'original",
+    "undoRepostFailed": "Impossible d'annuler le partage"
   },
   "theme": {
     "light": "Clair",
@@ -2592,6 +2591,14 @@
           "Activez la fédération sur votre profil Nolto. ActivityPub gère ensuite les suivis et les publications publiques entre les serveurs."
         ],
         [
+          "Suivre des personnes sur d'autres réseaux",
+          "Recherchez leur adresse sur Nolto, par exemple anna@mastodon.social ou anna.bsky.social. Vous pouvez suivre, répondre, aimer, partager et voter aux sondages ; elles sont averties sur leur propre réseau."
+        ],
+        [
+          "Se connecter à Bluesky",
+          "Activez Bluesky dans les paramètres de votre profil. Vos publications publiques y apparaissent alors via Bridgy Fed, une passerelle indépendante, et les réponses, mentions J'aime et partages reviennent sur Nolto. Pour être suivie d'ici, une personne sur Bluesky doit d'abord y suivre @ap.brid.gy."
+        ],
+        [
           "Se connecter avec Mastodon",
           "Authentifiez-vous sur votre serveur Mastodon et revenez sur Nolto. Les comptes restent séparés et vous choisissez votre propre adresse Nolto."
         ],
@@ -2605,10 +2612,10 @@
         ]
       ],
       "backToHome": "Retour à l'accueil",
-      "noltoAndMastodon": "Nolto et Mastodon",
+      "noltoAndMastodon": "Nolto et les autres réseaux",
       "yourNoltoAddressLets": "Votre adresse Nolto permet aux gens de vous trouver et de vous suivre depuis d'autres services fédérés. Ce n'est pas une adresse e-mail.",
       "whatIsNotSynchronized": "Qu'est-ce qui n'est pas synchronisé ?",
-      "accountsAreNotFully": "Les comptes ne sont pas entièrement mis en miroir dans les deux sens. L'historique des messages privés, les favoris et toutes les préférences Mastodon ne sont pas synchronisés. Les messages directs fédérés ne sont pas pris en charge. Le protocole AT de Bluesky est un protocole distinct et ne remplace pas la compatibilité Mastodon.",
+      "accountsAreNotFully": "Les messages privés, les favoris et les paramètres restent où ils sont et ne sont jamais transmis entre réseaux. Les publications d'une page d'organisation restent sur Nolto. Sur le profil d'une personne d'un autre réseau, vous voyez les publications parvenues à Nolto, pas tout son historique.",
       "otherServersMayRetain": "D'autres serveurs peuvent conserver le contenu public. La désactivation de la fédération ne supprime pas les copies distantes existantes. Une fois publié, votre nom d'utilisateur fédéré est permanent.",
       "readThePrivacyPolicy": "Lire la politique de confidentialité",
       "mastodonAccountMigrationGuide": "Guide de migration de compte Mastodon",
@@ -2976,7 +2983,9 @@
       "ingaSvarAnnuBli": "Aucune réponse pour le moment. Soyez le premier(la première) à répondre !",
       "inlaggetHittadesInte": "Publication introuvable",
       "inlagg": "Publication",
-      "skrivEttSvar": "Écrire une réponse..."
+      "skrivEttSvar": "Écrire une réponse...",
+      "replies_one": "{{count}} réponse",
+      "replies_other": "{{count}} réponses"
     },
     "instances": {
       "utforskaNatverketAvAnslutna": "Découvrez les serveurs qui échangent des publications publiques avec Nolto.",
@@ -3016,7 +3025,8 @@
       "andraRost": "Changer le vote",
       "okantAlternativ": "Option inconnue",
       "rostar": "Vote en cours...",
-      "rosta": "Voter"
+      "rosta": "Voter",
+      "avslutad": "Terminé"
     },
     "pollCreator": {
       "omrostningsalternativ": "Options du sondage",
@@ -4018,7 +4028,7 @@
         ],
         [
           "Contenu public et fédération",
-          "Les profils et les publications publiques peuvent être lus par d'autres. L'activation de la fédération permet d'envoyer les données de profil, les images, les publications, les réactions et les relations de compte à d'autres serveurs via ActivityPub. WebFinger rend username@nolto.social découvrable. Les destinataires peuvent être en dehors de l'UE/EEE. La modification ou la suppression de contenu dans Nolto ne peut garantir que chaque destinataire supprimera sa copie."
+          "Les profils et les publications publiques peuvent être lus par d'autres. L'activation de la fédération permet d'envoyer les données de profil, les images, les publications, les réactions et les relations de compte à d'autres serveurs via ActivityPub. WebFinger rend username@nolto.social découvrable. Les destinataires peuvent être en dehors de l'UE/EEE. La modification ou la suppression de contenu dans Nolto ne peut garantir que chaque destinataire supprimera sa copie. Les votes dans les sondages d'un autre serveur sont envoyés à ce serveur. Si vous connectez votre compte à Bluesky, le même contenu public est transmis à Bridgy Fed, un service indépendant qui le publie sur le réseau de Bluesky. Nolto conserve à son tour les profils et publications publics que d'autres serveurs lui envoient."
         ],
         [
           "Connexion Bluesky",
@@ -4404,5 +4414,55 @@
   },
   "report": {
     "illegalDSA": "Signaler un contenu illicite (DSA)"
+  },
+  "remoteAccounts": {
+    "signInToFind": "Connectez-vous pour trouver des personnes sur d'autres réseaux.",
+    "signIn": "Se connecter",
+    "looking": "Recherche de {{address}}…",
+    "openResult": "Ouvrir la publication",
+    "findOnBluesky": "Trouver {{address}} sur Bluesky",
+    "searchHint": "Vous trouverez les personnes d'autres réseaux par leur adresse, par exemple anna@mastodon.social ou anna.bsky.social.",
+    "opening": "Ouverture…",
+    "search": "Rechercher sur Nolto",
+    "followsYou": "Vous suit",
+    "signInToFollow": "Se connecter pour suivre",
+    "follow": "Suivre",
+    "unfollow": "Ne plus suivre",
+    "cancelRequest": "Annuler la demande",
+    "block": "Bloquer",
+    "unblock": "Débloquer",
+    "openOriginal": "Ouvrir le profil d'origine",
+    "pending": "En attente de l'acceptation de l'autre serveur.",
+    "blockedNote": "Vous avez bloqué ce compte.",
+    "somePosts": "Seules les publications parvenues à Nolto sont affichées ici. Les autres se trouvent sur le profil d'origine.",
+    "noPosts": "Aucune publication de ce compte n'est encore parvenue à Nolto. Suivez-le pour recevoir les prochaines.",
+    "openSettings": "Ouvrir les paramètres",
+    "problems": {
+      "not_found": "Rien n'a été trouvé à cette adresse. Vérifiez l'orthographe.",
+      "bluesky_not_bridged": "Ce compte Bluesky n'est pas encore accessible d'ici. Il doit d'abord suivre @ap.brid.gy sur Bluesky.",
+      "blocked": "Ce compte ou son serveur est bloqué sur Nolto.",
+      "no_actor": "Ouvrez d'abord votre compte aux autres réseaux dans les paramètres du profil.",
+      "too_many": "Trop de tentatives. Réessayez plus tard.",
+      "unavailable": "L'autre serveur n'a pas répondu. Réessayez plus tard."
+    }
+  },
+  "openNetworks": {
+    "title": "Votre compte sur les autres réseaux",
+    "activityPub": "Les personnes sur Mastodon et d'autres réseaux ouverts peuvent vous suivre, répondre, aimer et partager, et vous pouvez faire de même.",
+    "yourAddress": "Votre adresse :",
+    "permanent": "Votre profil public et vos publications publiques seront envoyés à d'autres serveurs, qui peuvent en garder des copies. Votre nom d'utilisateur ne pourra plus être modifié ensuite.",
+    "turnOn": "Ouvrir mon compte",
+    "bluesky": "Vos publications publiques apparaissent aussi sur Bluesky, et les réponses, mentions J'aime et partages reviennent sur Nolto. Les publications de plus de deux semaines, les modifications et les sondages ne sont pas transmis.",
+    "needsOpen": "Ouvrez d'abord votre compte ci-dessus.",
+    "needsPicture": "Ajoutez d'abord une photo de profil. La passerelle l'exige.",
+    "nameDoesNotFit": "Bluesky n'accepte pas les noms d'utilisateur qui commencent ou finissent par un tiret bas.",
+    "turnOnBluesky": "Connecter à Bluesky",
+    "blueskyPending": "En attente de la réponse de la passerelle. Votre nom y sera",
+    "blueskyOn": "Vous êtes connecté. Sur Bluesky, votre nom est",
+    "turnOffBluesky": "Déconnecter de Bluesky",
+    "bridgeNotice": "La connexion passe par Bridgy Fed, un service indépendant que Nolto n'exploite pas. Il reçoit les mêmes publications publiques que les autres serveurs.",
+    "aboutBridge": "À propos de Bridgy Fed",
+    "guide": "Comment Nolto fonctionne avec les autres réseaux",
+    "failed": "La modification n'a pas pu être effectuée. Réessayez plus tard."
   }
 }

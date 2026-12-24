@@ -66,7 +66,7 @@ Denna driftsättning använder den proxade CNAME-kopplingen som anges ovan. Beh�
 
 ## Bluesky och egna Nolto-konton
 
-Det önskade upplägget är ett eget konto per användare med adress `@namn.nolto.social`, skapat vid registrering på Nolto och användbart i Blueskys app. Det kräver en riktig PDS med konton och repositories. Ingen sådan server eller automatisk kontoprovisionering är driftsatt. Arbetet har inte gått vidare med betald hosting eftersom budgeten är noll. Befintlig Bluesky-inloggning/kontokoppling är en separat möjlighet för redan existerande konton.
+Det önskade upplägget är ett eget konto per användare med adress `@namn.nolto.social`, skapat vid registrering på Nolto och användbart i Blueskys app. Det kräver en riktig PDS med konton och repositories. En AT Protocol-server svarar på `pds.nolto.social`, men den är en gammal version, har inga konton och används inte av Nolto. Automatisk kontoprovisionering finns inte. Medlemmar når i stället Bluesky genom Bridgy Fed, se [tvåvägsfederation](two-way-federation.md). Arbetet har inte gått vidare med betald hosting eftersom budgeten är noll. Befintlig Bluesky-inloggning/kontokoppling är en separat möjlighet för redan existerande konton.
 
 ### Valfri verifiering av ett befintligt kontos rotdomän
 
@@ -96,6 +96,6 @@ Kommandot ovan gäller den aktiva samma-domän-konfigurationen. Vid en framtida 
 
 Phanpys provade funktioner anges ovan. Andra klienter och ett signerat Follow/Accept/Note/reply/Like/Undo-utbyte med en samtyckande oberoende server återstår. Detta begränsar vad som kan sägas om kompatibiliteten, även när klientstödet är öppet för alla konton. Personliga godkännanden hos Apple, Google eller Bluesky måste alltid göras av användaren.
 
-Ett eget Nolto-konto som kan logga in direkt i Blueskys app kräver fortfarande AT Protocol PDS och kontoprovisionering. Domänkopplingen ensam skapar inte detta och är inte en fullständig brygga mellan protokollen.
+Ett eget Nolto-konto som kan logga in direkt i Blueskys app kräver fortfarande AT Protocol PDS och kontoprovisionering. Domänkopplingen ensam skapar inte detta och är inte en brygga mellan protokollen. Bryggan är Bridgy Fed, som varje medlem slår på själv.
 
 Källor, kontrollerade 2026-09-23: [Lovables domän- och proxylägen](https://docs.lovable.dev/features/custom-domain#advanced-use-a-cdn-or-reverse-proxy), [Cloudflare Worker Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/), [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

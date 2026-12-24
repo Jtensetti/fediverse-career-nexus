@@ -1,7 +1,7 @@
 import { tx } from '@/i18n/tx';
 import DOMPurify from "dompurify";
-import { getProxiedMediaUrl } from "@/services/federation/federationService";
-import { getNoltoInstanceDomain } from "@/lib/federation";
+import { getProxiedMediaUrl } from "@/lib/mediaProxy";
+import { getNoltoInstanceDomain, profilePath } from "@/lib/federation";
 import type { FederatedPost } from "@/services/federation/federationService";
 
 /** Extract raw content from different ActivityPub formats, sanitized */
@@ -19,6 +19,13 @@ export function getRawContent(post: FederatedPost): string {
     rawContent = typeof contentValue === 'string' ? contentValue : '';
   } else {
     rawContent = '';
+  }
+
+  // Articles from other servers carry their headline separately.
+  if (post.source === 'remote' && post.type === 'Article' && typeof post.content.name === 'string') {
+    const title = document.createElement('strong');
+    title.textContent = post.content.name;
+    rawContent = `<p>${title.outerHTML}</p>${rawContent}`;
   }
 
   return DOMPurify.sanitize(rawContent, {
@@ -67,7 +74,7 @@ export function getAvatarUrl(post: FederatedPost): string | null {
 export function getProfileLink(post: FederatedPost): string {
   if (post.company) return `/organisation/${post.company.slug}`;
   if (post.source === 'local') return `/profile/${post.profile?.username || post.user_id}`;
-  return '#';
+  return post.actor?.preferredUsername?.includes('@') ? profilePath(post.actor.preferredUsername) : `/post/${post.id}`;
 }
 
 /** Get the full @user@instance handle suffix */
@@ -77,7 +84,7 @@ export function getInstanceSuffix(post: FederatedPost): string {
     const homeInstance = post.profile?.home_instance;
     return `@${homeInstance && homeInstance !== 'local' ? homeInstance : getNoltoInstanceDomain()}`;
   }
-  return post.instance ? `@${post.instance}` : '';
+  return ''; // The username of a remote account already names its server.
 }
 
 export interface MediaAttachment {
@@ -99,7 +106,7 @@ export function getMediaAttachments(post: FederatedPost): MediaAttachment[] {
       const isImage =
         (typeof att.mediaType === 'string' && att.mediaType.startsWith('image/')) ||
         att.type === 'Image';
-      return isImage && att.url;
+      return isImage && typeof att.url === 'string' && att.url;
     })
     .map((att: Record<string, unknown>) => ({
       ...att,

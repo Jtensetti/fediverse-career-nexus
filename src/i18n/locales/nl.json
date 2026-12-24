@@ -307,10 +307,9 @@
     "replyToPost": "Reageren op bericht",
     "boostPost": "Bericht delen",
     "removeBoost": "Delen ongedaan maken",
-    "fromInstance": "Van",
-    "instanceOnProbation": "Server wordt beoordeeld",
-    "blockedInstance": "Geblokkeerde server",
-    "companyPage": "Organisatiepagina"
+    "companyPage": "Organisatiepagina",
+    "openOriginal": "Origineel openen",
+    "undoRepostFailed": "Delen ongedaan maken is mislukt"
   },
   "theme": {
     "light": "Licht",
@@ -2592,6 +2591,14 @@
           "Schakel federatie in op uw Nolto-profiel. ActivityPub beheert dan volgers en openbare berichten tussen servers."
         ],
         [
+          "Mensen op andere netwerken volgen",
+          "Zoek op Nolto naar hun adres, bijvoorbeeld anna@mastodon.social of anna.bsky.social. U kunt volgen, reageren, liken, delen en stemmen in peilingen. Zij krijgen een melding op hun eigen netwerk."
+        ],
+        [
+          "Verbinden met Bluesky",
+          "Schakel Bluesky in bij uw profielinstellingen. Uw openbare berichten verschijnen daar dan via Bridgy Fed, een onafhankelijke brug, en reacties, likes en gedeelde berichten komen terug naar Nolto. Wie op Bluesky zit en van hieruit gevolgd wil worden, moet daar eerst @ap.brid.gy volgen."
+        ],
+        [
           "Aanmelden met Mastodon",
           "Authenticeer op uw Mastodon-server en keer terug naar Nolto. De accounts blijven gescheiden en u kiest uw eigen Nolto-adres."
         ],
@@ -2605,10 +2612,10 @@
         ]
       ],
       "backToHome": "Terug naar startpagina",
-      "noltoAndMastodon": "Nolto en Mastodon",
+      "noltoAndMastodon": "Nolto en andere netwerken",
       "yourNoltoAddressLets": "Met uw Nolto-adres kunnen mensen u vinden en volgen vanaf andere diensten in het fediverse. Het is geen e-mailadres.",
       "whatIsNotSynchronized": "Wat wordt niet gesynchroniseerd?",
-      "accountsAreNotFully": "Accounts worden niet volledig in beide richtingen gespiegeld. Privéberichtgeschiedenis, bladwijzers en alle Mastodon-voorkeuren worden niet gesynchroniseerd. Gefedereerde directe berichten worden niet ondersteund. Bluesky's AT Protocol is een afzonderlijk protocol en vervangt de Mastodon-compatibiliteit niet.",
+      "accountsAreNotFully": "Privéberichten, bladwijzers en instellingen blijven waar ze zijn en worden nooit tussen netwerken verstuurd. Berichten van een organisatiepagina blijven op Nolto. Op het profiel van iemand op een ander netwerk ziet u de berichten die Nolto hebben bereikt, niet de hele geschiedenis.",
       "otherServersMayRetain": "Andere servers kunnen openbare inhoud bewaren. Federatie uitschakelen verwijdert bestaande kopieën op andere servers niet. Uw federatieve gebruikersnaam is permanent zodra deze is gepubliceerd.",
       "readThePrivacyPolicy": "Lees het privacybeleid",
       "mastodonAccountMigrationGuide": "Mastodon accountmigratiehandleiding",
@@ -2976,7 +2983,9 @@
       "ingaSvarAnnuBli": "Nog geen reacties. Wees de eerste die reageert!",
       "inlaggetHittadesInte": "Bericht niet gevonden",
       "inlagg": "Bericht",
-      "skrivEttSvar": "Schrijf een reactie..."
+      "skrivEttSvar": "Schrijf een reactie...",
+      "replies_one": "{{count}} reactie",
+      "replies_other": "{{count}} reacties"
     },
     "instances": {
       "utforskaNatverketAvAnslutna": "Ontdek de servers die openbare berichten met Nolto uitwisselen.",
@@ -3016,7 +3025,8 @@
       "andraRost": "Stem wijzigen",
       "okantAlternativ": "Onbekende optie",
       "rostar": "Stemmen...",
-      "rosta": "Stem"
+      "rosta": "Stem",
+      "avslutad": "Gesloten"
     },
     "pollCreator": {
       "omrostningsalternativ": "Stemopties",
@@ -4018,7 +4028,7 @@
         ],
         [
           "Openbare inhoud en federatie",
-          "Profielen en openbare berichten kunnen door anderen worden gelezen. Het inschakelen van federatie staat toe dat profielgegevens, afbeeldingen, berichten, reacties en accountrelaties naar andere servers worden verzonden via ActivityPub. WebFinger maakt username@nolto.social vindbaar. Ontvangers kunnen zich buiten de EU/EER bevinden. Het bewerken of verwijderen van inhoud in Nolto kan niet garanderen dat elke ontvanger zijn kopie verwijdert."
+          "Profielen en openbare berichten kunnen door anderen worden gelezen. Het inschakelen van federatie staat toe dat profielgegevens, afbeeldingen, berichten, reacties en accountrelaties naar andere servers worden verzonden via ActivityPub. WebFinger maakt username@nolto.social vindbaar. Ontvangers kunnen zich buiten de EU/EER bevinden. Het bewerken of verwijderen van inhoud in Nolto kan niet garanderen dat elke ontvanger zijn kopie verwijdert. Stemmen in peilingen op een andere server worden naar die server gestuurd. Als u uw account met Bluesky verbindt, gaat dezelfde openbare inhoud naar Bridgy Fed, een onafhankelijke dienst die deze op het netwerk van Bluesky publiceert. Nolto bewaart op zijn beurt openbare profielen en berichten die andere servers hierheen sturen."
         ],
         [
           "Bluesky-aanmelding",
@@ -4404,5 +4414,55 @@
   },
   "report": {
     "illegalDSA": "Illegale inhoud melden (DSA)"
+  },
+  "remoteAccounts": {
+    "signInToFind": "Meld u aan om mensen op andere netwerken te vinden.",
+    "signIn": "Aanmelden",
+    "looking": "{{address}} wordt gezocht…",
+    "openResult": "Bericht openen",
+    "findOnBluesky": "{{address}} op Bluesky zoeken",
+    "searchHint": "Mensen op andere netwerken vindt u met hun adres, bijvoorbeeld anna@mastodon.social of anna.bsky.social.",
+    "opening": "Wordt geopend…",
+    "search": "Zoeken op Nolto",
+    "followsYou": "Volgt u",
+    "signInToFollow": "Aanmelden om te volgen",
+    "follow": "Volgen",
+    "unfollow": "Niet meer volgen",
+    "cancelRequest": "Verzoek intrekken",
+    "block": "Blokkeren",
+    "unblock": "Blokkering opheffen",
+    "openOriginal": "Origineel profiel openen",
+    "pending": "Wachten tot de andere server het verzoek accepteert.",
+    "blockedNote": "U hebt dit account geblokkeerd.",
+    "somePosts": "Hier staan alleen berichten die Nolto hebben bereikt. De rest vindt u op het originele profiel.",
+    "noPosts": "Er zijn nog geen berichten van dit account bij Nolto aangekomen. Volg het om nieuwe te ontvangen.",
+    "openSettings": "Instellingen openen",
+    "problems": {
+      "not_found": "Op dit adres is niets gevonden. Controleer de spelling.",
+      "bluesky_not_bridged": "Dit Bluesky-account is van hieruit nog niet bereikbaar. De eigenaar moet eerst @ap.brid.gy volgen op Bluesky.",
+      "blocked": "Dit account of de server ervan is geblokkeerd op Nolto.",
+      "no_actor": "Stel uw account eerst open voor andere netwerken in de profielinstellingen.",
+      "too_many": "Te veel pogingen. Probeer het later opnieuw.",
+      "unavailable": "De andere server antwoordde niet. Probeer het later opnieuw."
+    }
+  },
+  "openNetworks": {
+    "title": "Uw account op andere netwerken",
+    "activityPub": "Mensen op Mastodon en andere open netwerken kunnen u volgen, reageren, liken en delen. U kunt dat ook bij hen.",
+    "yourAddress": "Uw adres:",
+    "permanent": "Uw openbare profiel en openbare berichten worden dan naar andere servers gestuurd, die kopieën kunnen bewaren. Uw gebruikersnaam kunt u daarna niet meer wijzigen.",
+    "turnOn": "Mijn account openstellen",
+    "bluesky": "Uw openbare berichten verschijnen ook op Bluesky, en reacties, likes en gedeelde berichten komen terug naar Nolto. Berichten ouder dan twee weken, wijzigingen en peilingen gaan niet mee.",
+    "needsOpen": "Stel eerst hierboven uw account open.",
+    "needsPicture": "Voeg eerst een profielfoto toe. De brug vereist dat.",
+    "nameDoesNotFit": "Bluesky accepteert geen gebruikersnamen die met een liggend streepje beginnen of eindigen.",
+    "turnOnBluesky": "Verbinden met Bluesky",
+    "blueskyPending": "Wachten op antwoord van de brug. Daar heet u straks",
+    "blueskyOn": "U bent verbonden. Op Bluesky heet u",
+    "turnOffBluesky": "Loskoppelen van Bluesky",
+    "bridgeNotice": "De verbinding loopt via Bridgy Fed, een onafhankelijke dienst die Nolto niet beheert. Die ontvangt dezelfde openbare berichten als andere servers.",
+    "aboutBridge": "Over Bridgy Fed",
+    "guide": "Zo werkt Nolto met andere netwerken",
+    "failed": "De wijziging is niet gelukt. Probeer het later opnieuw."
   }
 }

@@ -6,7 +6,7 @@ import { formatDistanceToNow } from "date-fns";
 
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
-import { deletePost } from "@/services/posts/postService";
+import { deletePost, undoRepost } from "@/services/posts/postService";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { linkifyWithMarkdown, smartTruncate, stripHtml } from "@/lib/linkify";
@@ -98,8 +98,18 @@ export default function FederatedPostCard({
     navigate(`/post/${post.id}`);
   };
 
-  const handleBoost = () => {
+  const handleBoost = async () => {
     if (!user) { toast.error(t('postCard.signInToRepost')); return; }
+    if (isBoosted) {
+      try {
+        await undoRepost(post.id, user.id);
+        setIsBoosted(false);
+        setBoostCount(prev => Math.max(0, prev - 1));
+      } catch {
+        toast.error(t('postCard.undoRepostFailed'));
+      }
+      return;
+    }
     setShowQuoteRepostDialog(true);
   };
 
@@ -204,6 +214,7 @@ export default function FederatedPostCard({
         postId={post.id}
         displayContent={displayContent}
         userId={post.user_id}
+        remoteActorUrl={post.source === 'remote' ? post.actor?.id : undefined}
         actorName={actorName}
         actorUsername={actorUsername}
         avatarUrl={avatarUrl || undefined}
@@ -220,8 +231,8 @@ export default function FederatedPostCard({
         setShowQuoteRepostDialog={setShowQuoteRepostDialog}
         onDelete={handleDelete}
         onDeletePost={onDelete}
-        onRepostSuccess={() => {
-          setIsBoosted(true);
+        onRepostSuccess={(withComment) => {
+          if (!withComment) setIsBoosted(true);
           setBoostCount(prev => prev + 1);
         }}
       />

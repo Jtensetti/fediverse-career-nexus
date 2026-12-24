@@ -5,12 +5,12 @@ import { cacheRemoteActor } from "../_shared/remote-actors.ts";
 
 Deno.serve(adminHandler(async req => {
   const { action } = await requestBody(req, 4096);
-  const db = serviceClient(), table = "remote_actors_cache", now = new Date().toISOString();
+  const db = serviceClient(), table = "remote_actors_cache";
 
   if (action === "cleanup") {
-    const { count, error } = await db.from(table).delete({ count: "exact" }).lt("expires_at", now);
+    const { data, error } = await db.rpc("cleanup_expired_actor_cache");
     if (error) throw error;
-    return jsonResponse({ success: true, cleaned: count || 0 });
+    return jsonResponse({ success: true, cleaned: data });
   }
   if (action === "prewarm") {
     const { data: popular, error } = await db.from(table).select("actor_url").order("hit_count", { ascending: false }).limit(50);

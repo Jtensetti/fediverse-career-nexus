@@ -4,10 +4,20 @@ import { getOrCreateLocalActor } from "@/services/federation/actorService";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { tx } from "@/i18n/tx";
+import { profilePath } from "@/lib/federation";
+import { linkifyText, stripHtml } from "@/lib/linkify";
+import { getRemoteAccounts } from "@/services/federation/remoteAccounts";
+
 export interface PostReply {
   id: string;
+  /** Plain text. */
   content: string;
+  /** Safe markup with links; the same text otherwise. */
+  html: string;
+  content_warning?: string;
+  is_remote?: boolean;
   author: {
+    /** user@server for people on other servers. */
     username: string;
     avatar_url?: string;
     fullname?: string;
@@ -22,6 +32,9 @@ export interface PostReply {
     logo_url: string | null;
   };
 }
+
+export const replyAuthorPath = ({ company, author, user_id }: PostReply): string =>
+  company ? `/organisation/${company.slug}` : profilePath(author.username || user_id);
 
 /**
  * Safely extract the text content from various ActivityPub content structures.
@@ -121,6 +134,14 @@ export const getPostReplies = async (postId: string): Promise<PostReply[]> => {
       }
     }
 
+    // People on other servers have no profile here: their name comes from their own server.
+    const remoteActorIds = [...new Set((replies || []).filter(r => !r.actor_user_id).map(r => r.actor_id).filter(Boolean))];
+    const { data: remoteActors } = remoteActorIds.length
+      ? await supabase.from('public_actors').select('id, remote_actor_url').in('id', remoteActorIds).eq('is_remote', true)
+      : { data: [] };
+    const accounts = await getRemoteAccounts((remoteActors || []).map(actor => actor.remote_actor_url));
+    const remoteAuthors = new Map((remoteActors || []).map(actor => [actor.id, accounts.get(actor.remote_actor_url || '')]));
+
     // Fetch company data for company replies
     const companyIds = [...new Set((replies || []).map((r: any) => r.company_id).filter(Boolean))];
     let companiesMap: Record<string, { id: string; name: string; slug: string; logo_url: string | null }> = {};
@@ -135,6 +156,7 @@ export const getPostReplies = async (postId: string): Promise<PostReply[]> => {
       }
     }
 
+    const shown = new Set((replies || []).map(reply => reply.id));
     return (replies || []).map((reply: any) => {
       const content = reply.content as any;
       const profile = reply.actor_user_id ? profilesMap[reply.actor_user_id] : undefined;
@@ -142,14 +164,20 @@ export const getPostReplies = async (postId: string): Promise<PostReply[]> => {
 
       // Determine parent_reply_id: if inReplyTo is NOT the main post, it's a parent reply
       const inReplyTo = content?.inReplyTo || content?.content?.inReplyTo;
-      const parentReplyId = inReplyTo && inReplyTo !== postId ? inReplyTo : null;
+      // An answer to a hidden or removed reply stays in the conversation, one level up.
+      const parentReplyId = inReplyTo !== postId && shown.has(inReplyTo) ? inReplyTo : null;
 
-      // Use safe extraction to always get a string
-      const textContent = extractReplyText(content);
+      // Use safe extraction to always get a string. Other servers send HTML, members write plain text.
+      const text = extractReplyText(content);
+      const isRemote = remoteAuthors.has(reply.actor_id);
+      const remoteAuthor = remoteAuthors.get(reply.actor_id);
 
       return {
         id: reply.id,
-        content: textContent,
+        content: isRemote ? stripHtml(text) : text,
+        html: linkifyText(isRemote ? text : text.replace(/&/g, '&amp;').replace(/</g, '&lt;')),
+        content_warning: isRemote && typeof content?.summary === 'string' ? content.summary : undefined,
+        is_remote: isRemote,
         created_at: reply.created_at,
         user_id: reply.actor_user_id || '',
         parent_reply_id: parentReplyId,
@@ -160,9 +188,9 @@ export const getPostReplies = async (postId: string): Promise<PostReply[]> => {
               fullname: company.name,
             }
           : {
-              username: profile?.username || reply.actor_username || 'Unknown',
-              avatar_url: profile?.avatar_url,
-              fullname: profile?.fullname,
+              username: remoteAuthor?.handle || profile?.username || reply.actor_username || '',
+              avatar_url: remoteAuthor?.avatar || profile?.avatar_url,
+              fullname: remoteAuthor?.name || profile?.fullname,
             },
         company: company || undefined,
       };
@@ -216,33 +244,10 @@ export async function updatePostReply(commentId: string, content: string): Promi
 
   const currentContent = currentData.content as Record<string, unknown>;
 
-  // Safely extract existing inner content - handle corrupt structures
-  let innerContent: Record<string, string | Record<string, unknown>> = {};
-  const rawInner = currentContent.content;
-
-  if (rawInner !== null && typeof rawInner === 'object' && !Array.isArray(rawInner)) {
-    const inner = rawInner as Record<string, unknown>;
-    // Only preserve valid fields, ignore char-map keys like "0", "1", etc.
-    const validKeys = ['type', 'inReplyTo', 'rootPost', 'actor', 'published'];
-    for (const key of validKeys) {
-      if (key in inner && inner[key] !== undefined) {
-        innerContent[key] = inner[key] as string | Record<string, unknown>;
-      }
-    }
-  }
-
-  // Build clean updated content structure with explicit type casting for Json compatibility
-  const updatedInner = {
-    ...innerContent,
-    type: (innerContent.type as string) || 'Note',
-    content: content, // Plain text - always a string
-    updated: new Date().toISOString()
-  };
-
-  const updatedContent = {
-    ...currentContent,
-    content: updatedInner
-  } as Record<string, unknown>;
+  // Older edits put the reply one level down; its thread links are lifted back up.
+  const nested = currentContent.content !== null && typeof currentContent.content === 'object' ? currentContent.content as Record<string, unknown> : {};
+  const links = Object.fromEntries(['inReplyTo', 'rootPost', 'published'].filter(key => nested[key] !== undefined).map(key => [key, nested[key]]));
+  const updatedContent = { ...links, ...currentContent, type: 'Note', content, updated: new Date().toISOString() };
 
   const { data: savedReply, error } = await supabase
     .from('ap_objects')

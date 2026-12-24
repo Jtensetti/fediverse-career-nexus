@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { MoreHorizontal, Edit, Trash2, Flag, UserX } from "lucide-react";
+import { MoreHorizontal, Edit, Trash2, Flag, UserX, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardHeader } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -48,6 +48,7 @@ export default function PostCardHeader({
   return (
     <CardHeader className="pb-2">
       {isQuoteRepost && <RepostIndicator reposterName={actorName} />}
+      {post.reposted_by && <Link to={post.reposted_by.link} className="w-fit hover:underline"><RepostIndicator reposterName={post.reposted_by.name} /></Link>}
       <div className="flex items-center gap-3">
         <ProfileHoverCard
           username={post.source === 'local' && !isCompanyPost ? post.profile?.username : undefined}
@@ -56,8 +57,6 @@ export default function PostCardHeader({
         >
           <Link
             to={profileLink}
-            className={post.source === 'local' || isCompanyPost ? 'cursor-pointer' : 'cursor-default'}
-            onClick={(e) => post.source !== 'local' && !isCompanyPost && e.preventDefault()}
           >
             <AvatarWithStatus
               src={avatarUrl || undefined}
@@ -79,8 +78,7 @@ export default function PostCardHeader({
           >
             <Link
               to={profileLink}
-              className={post.source === 'local' || isCompanyPost ? 'hover:underline cursor-pointer' : 'cursor-default'}
-              onClick={(e) => post.source !== 'local' && !isCompanyPost && e.preventDefault()}
+              className="hover:underline"
             >
               <div className="font-semibold truncate">{actorName}</div>
             </Link>
@@ -133,6 +131,12 @@ export default function PostCardHeader({
                 <DropdownMenuSeparator />
               </>
             )}
+            {post.remote_url && <DropdownMenuItem asChild>
+              <a href={post.remote_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-2 h-4 w-4" />
+                {t('postCard.openOriginal')}
+              </a>
+            </DropdownMenuItem>}
             <DropdownMenuItem asChild>
               <ShareButton
                 url={`${window.location.origin}/post/${post.id}`}

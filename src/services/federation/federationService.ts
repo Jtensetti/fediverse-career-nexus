@@ -1,4 +1,8 @@
 import { supabase } from "@/lib/supabase";
+import type { Json } from "@/integrations/supabase/types";
+import { isRecordId } from "@/lib/records";
+import { getActorName, getActorUsername, getAvatarUrl, getProfileLink } from "@/components/federation/post-card/postCardUtils";
+import { getRemoteAccounts } from "./remoteAccounts";
 
 export interface FederatedPost {
   id: string;
@@ -16,6 +20,7 @@ export interface FederatedPost {
     is_freelancer?: boolean;
   };
   actor?: {
+    id?: string;
     name?: string;
     preferredUsername?: string;
     icon?: {
@@ -25,10 +30,10 @@ export interface FederatedPost {
   user_id?: string;
   published_at?: string;
   instance?: string;
-  moderation_status?: "normal" | "probation" | "blocked";
   content_warning?: string;
   remote_url?: string;
-  is_boost?: boolean;
+  /** Set when the post is shown because somebody reposted it without a comment. */
+  reposted_by?: { name: string; link: string };
   company?: {
     id: string;
     name: string;
@@ -37,149 +42,99 @@ export interface FederatedPost {
   };
 }
 
+/** A stored post as the database returns it. */
+export interface PostRow {
+  id: string | null;
+  type: string | null;
+  content: Json;
+  attributed_to: string | null;
+  company_id?: string | null;
+  published_at: string | null;
+}
+type Author = Pick<FederatedPost, "source" | "actor_name" | "actor_avatar" | "user_id" | "profile" | "company" | "actor" | "instance">;
+const byId = <T extends { id: string | null }>(rows: T[] | null) => new Map((rows ?? []).map(row => [row.id, row]));
+const present = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => !!value))];
+// The stored document is what its server sent: only objects are read further.
+const documentOf = (content: Json): Record<string, any> => {
+  const raw = content as Record<string, any> | null;
+  return (raw?.type === "Create" ? raw.object : raw) ?? {};
+};
+
+async function getAuthors(rows: PostRow[]): Promise<(row: PostRow) => Author> {
+  const actorIds = present(rows.map(row => row.attributed_to)), companyIds = present(rows.map(row => row.company_id));
+  const { data, error } = actorIds.length
+    ? await supabase.from("public_actors").select("id, user_id, preferred_username, is_remote, remote_actor_url").in("id", actorIds) : { data: null, error: null };
+  if (error) throw error;
+  const actors = data ?? [];
+  const userIds = present(actors.map(actor => actor.user_id));
+  const [profiles, companies, remotes] = await Promise.all([
+    userIds.length ? supabase.from("public_profiles").select("id, username, fullname, avatar_url, home_instance, is_freelancer").in("id", userIds) : null,
+    companyIds.length ? supabase.from("companies").select("id, name, slug, logo_url").in("id", companyIds) : null,
+    getRemoteAccounts(actors.map(actor => actor.is_remote ? actor.remote_actor_url : null)),
+  ]);
+  if (profiles?.error) throw profiles.error;
+  const actorMap = byId(actors), profileMap = byId(profiles?.data ?? []), companyMap = byId(companies?.data ?? []);
+  return row => {
+    const actor = actorMap.get(row.attributed_to), remote = remotes.get(actor?.remote_actor_url ?? "");
+    if (actor?.is_remote) return {
+      source: "remote", actor_name: remote?.name ?? actor.preferred_username ?? undefined, instance: remote?.host,
+      actor: { id: actor.remote_actor_url ?? undefined, name: remote?.name, preferredUsername: remote?.handle ?? actor.preferred_username ?? undefined,
+        icon: { url: remote?.avatar ?? undefined } },
+    };
+    const profile = profileMap.get(actor?.user_id ?? ""), company = companyMap.get(row.company_id ?? "");
+    return {
+      source: "local", user_id: actor?.user_id ?? undefined, company,
+      actor_name: company?.name || profile?.fullname || profile?.username || actor?.preferred_username || undefined,
+      actor_avatar: company?.logo_url || profile?.avatar_url || undefined,
+      profile: profile && { username: profile.username ?? undefined, fullname: profile.fullname ?? undefined, avatar_url: profile.avatar_url ?? undefined,
+        home_instance: profile.home_instance ?? undefined, is_freelancer: profile.is_freelancer ?? false },
+    };
+  };
+}
+
+function toPost(row: PostRow, author: Author): FederatedPost {
+  const content = documentOf(row.content);
+  return { ...author, id: row.id!, content, created_at: row.published_at ?? "", published_at: row.published_at ?? undefined,
+    type: content.type || "Note", content_warning: content.summary || undefined,
+    remote_url: author.source === "remote" ? [content.url, content.id].find(url => typeof url === "string" && url.startsWith("https://")) : undefined };
+}
+
+/** The post inside a repost. A repost keeps only a pointer, so edits and removals of the original always show. */
+const toQuoted = (post: FederatedPost) => ({
+  ...post.content, id: post.id, summary: post.content_warning,
+  actor: { name: getActorName(post), preferredUsername: getActorUsername(post), icon: { url: getAvatarUrl(post) ?? undefined } },
+});
+
+/** Adds authors, on Nolto and on other servers, and the original of each repost. */
+export async function toFederatedPosts(rows: PostRow[]): Promise<FederatedPost[]> {
+  const targetId = (row: PostRow) => row.type === "Announce" ? documentOf(row.content).object?.id as string | undefined : undefined;
+  const wanted = present(rows.map(targetId)).filter(isRecordId);
+  const { data, error } = wanted.length
+    ? await supabase.from("ap_objects").select("id, type, content, attributed_to, company_id, published_at").in("id", wanted).eq("moderation_status", "published")
+    : { data: null, error: null };
+  if (error) throw error;
+  const targets = data ?? [];
+  const authorOf = await getAuthors([...rows, ...targets]), targetMap = byId(targets);
+  return rows.map(row => {
+    const post = toPost(row, authorOf(row));
+    if (row.type !== "Announce") return post;
+    const target = targetMap.get(targetId(row) ?? ""), original = target && toPost(target, authorOf(target));
+    // A repost without a comment is the original itself, so replies and reactions reach its author.
+    if (original && !post.content.content) return { ...original, reposted_by: { name: getActorName(post), link: getProfileLink(post) } };
+    return { ...post, content: { ...post.content, object: original ? toQuoted(original) : null } };
+  });
+}
+
 export const getFederatedFeed = async (
   limit: number = 20,
   offset: number = 0,
   feedType: string = "following",
   userId?: string
 ): Promise<FederatedPost[]> => {
-  try {
-
-    if (!userId) return [];
-    const query = supabase.rpc("get_member_feed", { p_feed: feedType, p_limit: limit, p_offset: offset });
-
-    const { data: apObjects, error: apError } = await query;
-
-    if (apError) {
-      throw apError;
-    }
-
-    if (!apObjects || apObjects.length === 0) {
-
-      return [];
-    }
-
-    // Get actor data from public_actors view (public projection)
-    const actorIds = [...new Set(apObjects.map((obj: any) => obj.attributed_to).filter(Boolean))];
-    let actorsMap: Record<string, { user_id: string | null; preferred_username: string }> = {};
-
-    if (actorIds.length > 0) {
-      const { data: actors, error: actorError } = await supabase
-        .from("public_actors")
-        .select("id, user_id, preferred_username")
-        .in("id", actorIds);
-
-      if (actorError) {
-        console.error("Error fetching actors:", actorError);
-      } else if (actors) {
-        actorsMap = Object.fromEntries(
-          actors.map((a) => [a.id, { user_id: a.user_id, preferred_username: a.preferred_username }])
-        );
-      }
-    }
-
-    // Enrich objects with actor data for filtering
-    const enrichedObjects = apObjects.map((obj: any) => ({
-      ...obj,
-      actors: actorsMap[obj.attributed_to] || null,
-    }));
-
-    const filteredObjects = enrichedObjects;
-
-    const userIds = filteredObjects
-      .map((obj: any) => obj.actors?.user_id)
-      .filter((id: string | undefined): id is string => !!id);
-
-    let profilesMap: Record<
-      string,
-      {
-        username: string | null;
-        fullname: string | null;
-        avatar_url: string | null;
-        home_instance: string | null;
-        is_freelancer: boolean;
-      }
-    > = {};
-
-    if (userIds.length > 0) {
-      const { data: profiles, error: profileError } = await supabase
-        .from("public_profiles")
-        .select("id, username, fullname, avatar_url, home_instance, is_freelancer")
-        .in("id", userIds);
-
-      if (profileError) throw profileError;
-      if (profiles) {
-        profilesMap = Object.fromEntries(
-          profiles.map((p) => [
-            p.id,
-            {
-              username: p.username,
-              fullname: p.fullname,
-              avatar_url: p.avatar_url,
-              home_instance: p.home_instance,
-              is_freelancer: p.is_freelancer || false,
-            },
-          ])
-        );
-      }
-    }
-
-    // Fetch company data for company posts
-    const companyIds = [...new Set(filteredObjects.map((obj: any) => obj.company_id).filter(Boolean))];
-    let companiesMap: Record<string, { id: string; name: string; slug: string; logo_url: string | null }> = {};
-
-    if (companyIds.length > 0) {
-      const { data: companies } = await supabase
-        .from("companies")
-        .select("id, name, slug, logo_url")
-        .in("id", companyIds);
-
-      if (companies) {
-        companiesMap = Object.fromEntries(companies.map((c) => [c.id, c]));
-      }
-    }
-
-    // Transform the data into our expected format
-    const federatedPosts: FederatedPost[] = filteredObjects.map((obj: any) => {
-      const raw = obj.content as any;
-      const note = raw?.type === "Create" ? raw.object : raw;
-      const actor = obj.actors;
-      const profile = actor?.user_id ? profilesMap[actor.user_id] : undefined;
-      const company = obj.company_id ? companiesMap[obj.company_id] : undefined;
-
-      const displayName = company?.name || profile?.fullname || profile?.username || actor?.preferred_username || "Unknown User";
-
-      // Get content warning from ActivityPub summary field
-      const contentWarning = note?.summary || raw?.summary || null;
-
-      return {
-        id: obj.id,
-        content: note,
-        created_at: obj.published_at,
-        published_at: obj.published_at,
-        actor_name: displayName,
-        actor_avatar: company?.logo_url || profile?.avatar_url || undefined,
-        user_id: actor?.user_id || null,
-        profile: profile
-          ? {
-              username: profile.username || undefined,
-              fullname: profile.fullname || undefined,
-              avatar_url: profile.avatar_url || undefined,
-              home_instance: profile.home_instance || undefined,
-              is_freelancer: profile.is_freelancer || false,
-            }
-          : undefined,
-        company: company || undefined,
-        source: obj.source === "local" ? "local" : "remote",
-        type: note?.type || "Note",
-        content_warning: contentWarning,
-      };
-    });
-
-    return federatedPosts;
-  } catch (error) {
-    throw error;
-  }
+  if (!userId) return [];
+  const { data, error } = await supabase.rpc("get_member_feed", { p_feed: feedType, p_limit: limit, p_offset: offset });
+  if (error) throw error;
+  return toFederatedPosts(data);
 };
 
 // Fix moderation functions to return proper response format
@@ -272,20 +227,4 @@ export const getBusyServers = async (windowMinutes = 24 * 60, atLeast = 1): Prom
   const { data, error } = await supabase.functions.invoke("federation-rate-limits", { body: { action: "getServers", windowMinutes, atLeast } });
   if (error) throw error;
   return data.servers;
-};
-
-export const getProxiedMediaUrl = (originalUrl: string): string => {
-  if (!originalUrl) return originalUrl;
-
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-
-  if (originalUrl.startsWith(supabaseUrl)) {
-    return originalUrl;
-  }
-
-  if (originalUrl.startsWith("data:")) {
-    return originalUrl;
-  }
-
-  return `${supabaseUrl}/functions/v1/proxy-media?url=${encodeURIComponent(originalUrl)}`;
 };

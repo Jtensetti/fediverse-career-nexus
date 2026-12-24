@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +27,7 @@ export interface PollCreatorData {
 }
 
 export function PollCreator({ onPollChange, onRemove }: PollCreatorProps) {
+  const { i18n } = useTranslation();
   const [options, setOptions] = useState<string[]>(["", ""]);
   const [durationMinutes, setDurationMinutes] = useState(1440); // 1 day default
   const [multipleChoice, setMultipleChoice] = useState(false);
@@ -135,7 +137,7 @@ export function PollCreator({ onPollChange, onRemove }: PollCreatorProps) {
             <SelectContent>
               {pollDurationOptions.map((opt) => (
                 <SelectItem key={opt.minutes} value={opt.minutes.toString()}>
-                  {opt.label}
+                  {new Intl.NumberFormat(i18n.language, { style: "unit", unit: opt.unit, unitDisplay: "long" }).format(opt.amount)}
                 </SelectItem>
               ))}
             </SelectContent>

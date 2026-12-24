@@ -11,8 +11,10 @@ import PostReplyThread from "@/components/posts/PostReplyThread";
 import InlineReplyComposer from "@/components/posts/InlineReplyComposer";
 import PostEditDialog from "@/components/posts/PostEditDialog";
 import { supabase } from "@/lib/supabase";
+import { stripHtml } from "@/lib/linkify";
+import { isRecordId } from "@/lib/records";
 import { getPostReplies, type PostReply } from "@/services/posts/postReplyService";
-import type { FederatedPost } from "@/services/federation/federationService";
+import { toFederatedPosts, type FederatedPost } from "@/services/federation/federationService";
 
 import { tx } from "@/i18n/tx";
 export default function PostView() {
@@ -94,80 +96,22 @@ export default function PostView() {
 
       setModerationStatus(postData.moderation_status);
 
-      // Check if this is a reply (has inReplyTo or rootPost in content)
-      const content = postData.content as any;
-      const rootPost = content?.rootPost || content?.content?.rootPost;
-      const inReplyTo = content?.inReplyTo || content?.content?.inReplyTo;
-      
-      // If this is a reply, redirect to the parent post with highlight
-      if (postData.moderation_status === 'published' && rootPost && rootPost !== postId) {
-        navigate(`/post/${rootPost}?highlight=${postId}`, { replace: true });
-        return;
-      } else if (postData.moderation_status === 'published' && inReplyTo && inReplyTo !== postId && !rootPost) {
-        navigate(`/post/${inReplyTo}?highlight=${postId}`, { replace: true });
-        return;
+      // A reply opens in its conversation. Replies from other servers name their parent by address, so the link is looked up.
+      if (postData.moderation_status === 'published') {
+        const content = postData.content as any;
+        const { data: link } = await supabase.from('federation_reply_links').select('root_id').eq('reply_id', postId).maybeSingle();
+        const root = [link?.root_id, content?.rootPost, content?.content?.rootPost, content?.inReplyTo, content?.content?.inReplyTo].find(isRecordId);
+        if (root && root !== postId) {
+          navigate(`/post/${root}?highlight=${highlightReplyId ?? postId}`, { replace: true });
+          return;
+        }
       }
 
-      // Resolve actor + profile via safe public views (base actors table is RLS-restricted)
-      const actorId = postData.attributed_to as string | null;
-      let actor: { user_id: string | null; preferred_username: string | null; is_remote: boolean | null } | null = null;
-      let profile: { username: string | null; fullname: string | null; avatar_url: string | null } | null = null;
-
-      if (actorId) {
-        const { data: actorData } = await supabase
-          .from('public_actors')
-          .select('user_id, preferred_username, is_remote')
-          .eq('id', actorId)
-          .maybeSingle();
-        actor = actorData;
-      }
-
-      if (actor?.user_id) {
-        const { data: profileData } = await supabase
-          .from('public_profiles')
-          .select('username, fullname, avatar_url')
-          .eq('id', actor.user_id)
-          .single();
-        profile = profileData;
-      }
-
-      // Resolve company data if this is a company post
-      let companyData: { id: string; name: string; slug: string; logo_url: string | null } | undefined;
-      if ((postData as any).company_id) {
-        const { data: company } = await supabase
-          .from('companies')
-          .select('id, name, slug, logo_url')
-          .eq('id', (postData as any).company_id)
-          .single();
-        if (company) companyData = company;
-      }
-
-      // Transform to FederatedPost format
-      const federatedPost: FederatedPost = {
-        id: postData.id,
-        type: postData.type,
-        content: postData.content as any,
-        created_at: postData.created_at,
-        published_at: postData.published_at || undefined,
-        source: actor?.is_remote ? 'remote' : 'local',
-        user_id: actor?.user_id || undefined,
-        actor_name: companyData?.name || actor?.preferred_username || undefined,
-        actor_avatar: companyData?.logo_url || undefined,
-        actor: {
-          preferredUsername: actor?.preferred_username || undefined,
-        },
-        profile: profile ? {
-          username: profile.username || undefined,
-          fullname: profile.fullname || undefined,
-          avatar_url: profile.avatar_url || undefined,
-        } : undefined,
-        company: companyData,
-      };
-
+      const [federatedPost] = await toFederatedPosts([postData]);
       setPost(federatedPost);
 
       // Fetch replies
-      const repliesData = await getPostReplies(postId);
+      const repliesData = await getPostReplies(federatedPost.id);
       setReplies(repliesData);
     } catch (err) {
       setError('runtimeErrors.postLoad');
@@ -189,14 +133,14 @@ export default function PostView() {
   const handleReplyCreated = () => {
     // Reload replies after a new reply is created
     if (postId) {
-      getPostReplies(postId).then(setReplies);
+      getPostReplies(post?.id ?? postId).then(setReplies);
     }
   };
 
   const handleReplyToReply = async () => {
     // Reload replies after nested reply
     if (postId) {
-      const repliesData = await getPostReplies(postId);
+      const repliesData = await getPostReplies(post?.id ?? postId);
       setReplies(repliesData);
     }
   };
@@ -241,11 +185,9 @@ export default function PostView() {
   }
 
   // Extract post title/content for SEO
-  const postContent = post.content?.content || '';
-  const postTitle = typeof postContent === 'string' 
-    ? postContent.slice(0, 60) + (postContent.length > 60 ? '...' : '')
-    : 'Post';
-  
+  const postContent = post.content_warning || (typeof post.content?.content === 'string' ? stripHtml(post.content.content) : '');
+  const postTitle = postContent.length > 60 ? `${postContent.slice(0, 60)}…` : postContent;
+
   return (
     <DashboardLayout title={postTitle || tx("ui.postView.inlagg")} description={tx("ui.postView.visaInlaggOchSvar")}>
       <div className="max-w-2xl mx-auto px-4 py-6">
@@ -284,7 +226,7 @@ export default function PostView() {
           <>
             <Separator className="my-4" />
             <h3 className="text-sm font-medium text-muted-foreground mb-4">
-              {replies.length} {replies.length === 1 ? 'svar' : 'svar'}
+              {t("ui.postView.replies", { count: replies.length })}
             </h3>
             <div className="space-y-4">
               {topLevelReplies.map((reply) => (

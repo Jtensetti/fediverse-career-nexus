@@ -307,10 +307,9 @@
     "replyToPost": "投稿に返信",
     "boostPost": "投稿を共有",
     "removeBoost": "共有を取り消す",
-    "fromInstance": "から",
-    "instanceOnProbation": "審査中のサーバー",
-    "blockedInstance": "ブロックされたサーバー",
-    "companyPage": "組織ページ"
+    "companyPage": "組織ページ",
+    "openOriginal": "元の投稿を開く",
+    "undoRepostFailed": "共有を取り消せませんでした"
   },
   "theme": {
     "light": "ライト",
@@ -2592,6 +2591,14 @@
           "Noltoプロフィールでフェデレーションを有効にしてください。そうすると、ActivityPubがサーバー間のフォローと公開投稿を処理します。"
         ],
         [
+          "ほかのネットワークの人をフォローする",
+          "Nolto で anna@mastodon.social や anna.bsky.social のようなアドレスを検索します。フォロー、返信、いいね、共有、アンケートへの投票ができ、相手には相手のネットワークで通知が届きます。"
+        ],
+        [
+          "Bluesky に接続する",
+          "プロフィール設定で Bluesky を有効にします。公開投稿が独立したブリッジ Bridgy Fed を通じて Bluesky に表示され、返信、いいね、共有が Nolto に届きます。Bluesky の人がここからフォローされるには、まず Bluesky で @ap.brid.gy をフォローする必要があります。"
+        ],
+        [
           "Mastodonでログイン",
           "あなたのMastodonサーバーで認証し、Noltoに戻ってください。アカウントは別個のままであり、あなた自身のNoltoアドレスを選択します。"
         ],
@@ -2605,10 +2612,10 @@
         ]
       ],
       "backToHome": "ホームに戻る",
-      "noltoAndMastodon": "NoltoとMastodon",
+      "noltoAndMastodon": "Nolto とほかのネットワーク",
       "yourNoltoAddressLets": "あなたのNoltoアドレスは、他の連携サービスからあなたを見つけてフォローすることを可能にします。これはメールアドレスではありません。",
       "whatIsNotSynchronized": "同期されないもの",
-      "accountsAreNotFully": "アカウントは両方向に完全にミラーリングされません。プライベートメッセージの履歴、ブックマーク、およびすべてのMastodonの設定は同期されません。連携されたダイレクトメッセージはサポートされていません。BlueskyのAT Protocolは別のプロトコルであり、Mastodonとの互換性を置き換えるものではありません。",
+      "accountsAreNotFully": "プライベートメッセージ、ブックマーク、設定は元の場所に残り、ネットワーク間で送信されることはありません。組織ページの投稿は Nolto 内にとどまります。ほかのネットワークの人のプロフィールには、全履歴ではなく Nolto に届いた投稿が表示されます。",
       "otherServersMayRetain": "他のサーバーは公開コンテンツを保持する場合があります。連携を無効にしても、既存のリモートコピーが削除されるわけではありません。一度公開された連携ユーザー名は永続的です。",
       "readThePrivacyPolicy": "プライバシーポリシーを読む",
       "mastodonAccountMigrationGuide": "Mastodonアカウント移行ガイド",
@@ -2976,7 +2983,9 @@
       "ingaSvarAnnuBli": "まだ返信はありません。最初の返信をしてみましょう！",
       "inlaggetHittadesInte": "投稿が見つかりません",
       "inlagg": "投稿",
-      "skrivEttSvar": "返信を作成..."
+      "skrivEttSvar": "返信を作成...",
+      "replies_one": "{{count}}件の返信",
+      "replies_other": "{{count}}件の返信"
     },
     "instances": {
       "utforskaNatverketAvAnslutna": "Noltoと公開投稿をやり取りするサーバーを探しましょう。",
@@ -3016,7 +3025,8 @@
       "andraRost": "投票を変更",
       "okantAlternativ": "不明なオプション",
       "rostar": "投票中...",
-      "rosta": "投票する"
+      "rosta": "投票する",
+      "avslutad": "終了"
     },
     "pollCreator": {
       "omrostningsalternativ": "投票オプション",
@@ -4018,7 +4028,7 @@
         ],
         [
           "公開コンテンツとフェデレーション",
-          "プロフィールと公開投稿は他のユーザーが閲覧できます。フェデレーションを有効にすると、ActivityPubを使用して、プロフィールデータ、画像、投稿、リアクション、アカウント関係が他のサーバーに送信される可能性があります。WebFingerによりusername@nolto.socialが発見可能になります。受信者はEU/EEA外にいる場合があります。Noltoでコンテンツを編集または削除しても、すべての受信者がそのコピーを削除することを保証するものではありません。"
+          "プロフィールと公開投稿は他のユーザーが閲覧できます。フェデレーションを有効にすると、ActivityPubを使用して、プロフィールデータ、画像、投稿、リアクション、アカウント関係が他のサーバーに送信される可能性があります。WebFingerによりusername@nolto.socialが発見可能になります。受信者はEU/EEA外にいる場合があります。Noltoでコンテンツを編集または削除しても、すべての受信者がそのコピーを削除することを保証するものではありません。ほかのサーバーのアンケートへの投票は、そのサーバーに送信されます。アカウントを Bluesky に接続すると、同じ公開コンテンツが独立したサービス Bridgy Fed に送られ、Bluesky のネットワークで公開されます。Nolto も、ほかのサーバーから送られてきた公開プロフィールと公開投稿を保存します。"
         ],
         [
           "Blueskyログイン",
@@ -4404,5 +4414,55 @@
   },
   "report": {
     "illegalDSA": "違法コンテンツを報告する（DSA）"
+  },
+  "remoteAccounts": {
+    "signInToFind": "ほかのネットワークの人を探すにはログインしてください。",
+    "signIn": "ログイン",
+    "looking": "{{address}} を検索しています…",
+    "openResult": "投稿を開く",
+    "findOnBluesky": "Bluesky で {{address}} を探す",
+    "searchHint": "ほかのネットワークの人は、anna@mastodon.social や anna.bsky.social のようなアドレスで検索できます。",
+    "opening": "開いています…",
+    "search": "Nolto で検索",
+    "followsYou": "フォローされています",
+    "signInToFollow": "ログインしてフォロー",
+    "follow": "フォロー",
+    "unfollow": "フォロー解除",
+    "cancelRequest": "リクエストを取り消す",
+    "block": "ブロック",
+    "unblock": "ブロックを解除",
+    "openOriginal": "元のプロフィールを開く",
+    "pending": "相手のサーバーの承認を待っています。",
+    "blockedNote": "このアカウントをブロックしています。",
+    "somePosts": "ここには Nolto に届いた投稿だけが表示されます。ほかの投稿は元のプロフィールでご覧ください。",
+    "noPosts": "このアカウントの投稿はまだ Nolto に届いていません。フォローすると新しい投稿が届きます。",
+    "openSettings": "設定を開く",
+    "problems": {
+      "not_found": "このアドレスでは何も見つかりませんでした。つづりを確認してください。",
+      "bluesky_not_bridged": "この Bluesky アカウントにはまだここから接続できません。まずアカウントの持ち主が Bluesky で @ap.brid.gy をフォローする必要があります。",
+      "blocked": "このアカウントまたはそのサーバーは Nolto でブロックされています。",
+      "no_actor": "先にプロフィール設定で、アカウントをほかのネットワークに公開してください。",
+      "too_many": "試行回数が多すぎます。しばらくしてからもう一度お試しください。",
+      "unavailable": "相手のサーバーから応答がありませんでした。後でもう一度お試しください。"
+    }
+  },
+  "openNetworks": {
+    "title": "ほかのネットワークでのアカウント",
+    "activityPub": "Mastodon などのオープンなネットワークの人が、あなたをフォローし、返信、いいね、共有できます。あなたからも同じことができます。",
+    "yourAddress": "あなたのアドレス:",
+    "permanent": "公開プロフィールと公開投稿がほかのサーバーに送信され、コピーが保存されることがあります。有効にした後はユーザー名を変更できません。",
+    "turnOn": "アカウントを公開する",
+    "bluesky": "公開投稿が Bluesky にも表示され、そこでの返信、いいね、共有が Nolto に届きます。2 週間より前の投稿、編集、アンケートは転送されません。",
+    "needsOpen": "先に上でアカウントを公開してください。",
+    "needsPicture": "先にプロフィール画像を追加してください。ブリッジの利用に必要です。",
+    "nameDoesNotFit": "Bluesky では、アンダースコアで始まる、または終わるユーザー名は使えません。",
+    "turnOnBluesky": "Bluesky に接続",
+    "blueskyPending": "ブリッジの応答を待っています。Bluesky での名前:",
+    "blueskyOn": "接続されています。Bluesky での名前:",
+    "turnOffBluesky": "Bluesky との接続を解除",
+    "bridgeNotice": "この接続は、Nolto が運営していない独立したサービス Bridgy Fed を経由します。ほかのサーバーと同じ公開投稿が送られます。",
+    "aboutBridge": "Bridgy Fed について",
+    "guide": "Nolto とほかのネットワークの連携について",
+    "failed": "変更できませんでした。しばらくしてからもう一度お試しください。"
   }
 }

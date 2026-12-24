@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { getProxiedMediaUrl } from "@/lib/mediaProxy";
 
 export type NotificationType =
   | 'connection_request'
@@ -34,6 +35,15 @@ export interface Notification {
   };
 }
 
+/** People on other servers have no account here, so the notification itself says who they are. */
+function remoteActor(content: string | null): Notification['actor'] | null {
+  try {
+    const { remote } = JSON.parse(content ?? '') ?? {};
+    if (typeof remote?.acct !== 'string') return null;
+    return { id: remote.url, fullname: remote.name ?? null, username: remote.acct, avatar_url: remote.avatar ? getProxiedMediaUrl(remote.avatar) : null };
+  } catch { return null; }
+}
+
 // Helper function to enrich notifications with actor data from public_profiles view
 async function enrichWithActorData(notifications: any[]): Promise<Notification[]> {
   if (notifications.length === 0) return [];
@@ -41,15 +51,11 @@ async function enrichWithActorData(notifications: any[]): Promise<Notification[]
   // Get unique actor IDs
   const actorIds = [...new Set(notifications.map(n => n.actor_id).filter(Boolean))];
 
-  if (actorIds.length === 0) {
-    return notifications as Notification[];
-  }
-
   // Fetch actor profiles from the public_profiles view (excludes private profile fields)
-  const { data: profiles } = await supabase
+  const { data: profiles } = actorIds.length ? await supabase
     .from('public_profiles')
     .select('id, fullname, username, avatar_url')
-    .in('id', actorIds);
+    .in('id', actorIds) : { data: [] };
 
   // Create a map for quick lookup
   const profileMap = new Map(
@@ -59,7 +65,7 @@ async function enrichWithActorData(notifications: any[]): Promise<Notification[]
   // Enrich notifications with actor data
   return notifications.map(notification => ({
     ...notification,
-    actor: notification.actor_id ? profileMap.get(notification.actor_id) || null : null
+    actor: notification.actor_id ? profileMap.get(notification.actor_id) || null : remoteActor(notification.content)
   })) as Notification[];
 }
 

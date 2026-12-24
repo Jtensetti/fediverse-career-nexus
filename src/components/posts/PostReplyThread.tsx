@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ProfileHoverCard } from "@/components/common/ProfileHoverCard";
+import ContentWarningDisplay from "@/components/content/ContentWarningDisplay";
 import InlineReplyComposer from "./InlineReplyComposer";
 import CommentEditDialog from "./CommentEditDialog";
 import { EnhancedCommentReactions } from "../reactions/EnhancedCommentReactions";
@@ -20,7 +21,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { toggleSaveItem, isItemSaved } from "@/services/content/savedItemsService";
-import { deletePostReply } from "@/services/posts/postReplyService";
+import { deletePostReply, replyAuthorPath } from "@/services/posts/postReplyService";
 import type { PostReply } from "@/services/posts/postReplyService";
 
 import { tx } from "@/i18n/tx";
@@ -54,6 +55,7 @@ export default function PostReplyThread({
   const { user } = useAuth();
 
   const isOwnComment = user?.id === reply.user_id;
+  const authorPath = replyAuthorPath(reply);
 
   useEffect(() => {
     const loadSavedState = async () => {
@@ -166,8 +168,8 @@ export default function PostReplyThread({
       )}>
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
-            <ProfileHoverCard username={reply.author.username} userId={reply.user_id}>
-              <Link to={`/profile/${reply.author.username || reply.user_id}`}>
+            <ProfileHoverCard username={reply.author.username} userId={reply.user_id} disabled={reply.is_remote || !!reply.company}>
+              <Link to={authorPath}>
                 <Avatar className="h-8 w-8 aspect-square flex-shrink-0">
                   {reply.author.avatar_url ? (
                     <AvatarImage src={reply.author.avatar_url} />
@@ -181,9 +183,9 @@ export default function PostReplyThread({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <ProfileHoverCard username={reply.author.username} userId={reply.user_id}>
+                <ProfileHoverCard username={reply.author.username} userId={reply.user_id} disabled={reply.is_remote || !!reply.company}>
                   <Link 
-                    to={`/profile/${reply.author.username || reply.user_id}`}
+                    to={authorPath}
                     className="font-medium text-sm hover:underline"
                   >
                     {reply.author.fullname || reply.author.username || tx("ui.postReplyThread.okand")}
@@ -199,9 +201,9 @@ export default function PostReplyThread({
                 </span>
               </div>
 
-              <p className="mt-1 text-sm whitespace-pre-wrap break-words">
-                {typeof reply.content === 'string' ? reply.content : tx("ui.postReplyThread.kommentarEjTillganglig")}
-              </p>
+              <ContentWarningDisplay warning={reply.content_warning || ''}>
+                <div className="mt-1 text-sm whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: reply.html }} />
+              </ContentWarningDisplay>
 
               <div className="flex items-center gap-1 mt-2">
                 <EnhancedCommentReactions replyId={reply.id} />

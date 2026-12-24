@@ -77,6 +77,16 @@ Deno.test("digest: only confirmed Auth emails of active opted-in users receive m
   assert(!h.sends[0].html.includes("<b>Ada</b>"), "actor names are escaped");
 });
 
+Deno.test("digest: people on other servers are named by the notification itself", async () => {
+  const remote = (id: string, content: string | null) => ({ ...note(id, 40), actor_id: null, content });
+  const h = harness({ users: { u: { profile: opted, auth: confirmed("u@mail.example.org"), notes: [
+    remote("1", JSON.stringify({ remote: { name: "<i>Cleo</i>", acct: "cleo@peer.example" } })), remote("2", "not json"), remote("3", null)] } } });
+  await sendDigest(h.deps);
+  assert(h.sends[0].html.includes("&lt;i&gt;Cleo&lt;/i&gt;") && !h.sends[0].html.includes("<i>Cleo"), "the name is shown and escaped");
+  assertEquals(h.sends[0].html.split("<strong>Someone</strong>").length - 1, 2);
+  assert(!h.sends[0].html.includes("cleo@peer.example"), "the raw notification data is not printed");
+});
+
 Deno.test("digest: unchanged unread set is never re-sent, new old notification is", async () => {
   const f: Fixture = { users: { u: { profile: opted, auth: confirmed("u@mail.example.org"), notes: [note("1", 40)] } } };
   const h = harness(f);
