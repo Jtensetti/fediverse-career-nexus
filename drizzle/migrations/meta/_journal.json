@@ -92,6 +92,13 @@
       "when": 1798087305752,
       "tag": "0012_reaction_notice_note",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798091638342,
+      "tag": "0013_reactions_follow_target",
+      "breakpoints": true
     }
   ]
 }

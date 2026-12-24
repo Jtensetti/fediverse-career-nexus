@@ -51,5 +51,49 @@ DO $test$ BEGIN
     RAISE EXCEPTION 'Reactions to a hidden reply are readable'; END IF;
 END $test$;
 RESET ROLE;
+
+-- Message reactions: both people see them, the sender hears about it once, and outsiders can neither see nor react.
+INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data) VALUES
+('f0928c00-1000-4000-8000-000000000004','like-outsider@example.invalid',now(),'{"preferred_username":"like_outsider"}');
+INSERT INTO auth.sessions(id,user_id) VALUES
+('f0928c00-2000-4000-8000-000000000004','f0928c00-1000-4000-8000-000000000004');
+SET LOCAL session_replication_role = replica; -- the envelope checks are tested elsewhere
+INSERT INTO public.messages(id,sender_id,recipient_id,content) VALUES
+('f0928c00-4000-4000-8000-000000000001','f0928c00-1000-4000-8000-000000000001','f0928c00-1000-4000-8000-000000000002','Synthetic');
+SET LOCAL session_replication_role = origin;
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"f0928c00-1000-4000-8000-000000000002","session_id":"f0928c00-2000-4000-8000-000000000002","aal":"aal1"}',true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.reactions(target_type,target_id,user_id,reaction) VALUES('message','f0928c00-4000-4000-8000-000000000001',auth.uid(),'love');
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"f0928c00-1000-4000-8000-000000000001","session_id":"f0928c00-2000-4000-8000-000000000001","aal":"aal1"}',true);
+DO $test$ BEGIN
+  IF (SELECT count(*) FROM public.reactions WHERE target_type='message')<>1 THEN RAISE EXCEPTION 'The sender cannot see the reaction to their message'; END IF;
+  IF (SELECT count(*) FROM public.notifications WHERE type='message_reaction' AND actor_id='f0928c00-1000-4000-8000-000000000002')<>1 THEN
+    RAISE EXCEPTION 'The sender was not told about the reaction'; END IF;
+END $test$;
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"f0928c00-1000-4000-8000-000000000004","session_id":"f0928c00-2000-4000-8000-000000000004","aal":"aal1"}',true);
+DO $test$ DECLARE target text; BEGIN
+  IF EXISTS(SELECT 1 FROM public.reactions WHERE target_type='message') THEN RAISE EXCEPTION 'An outsider sees a private reaction'; END IF;
+  FOREACH target IN ARRAY ARRAY['message:f0928c00-4000-4000-8000-000000000001','reply:f0928c00-3000-4000-8000-000000000002'] LOOP
+    BEGIN
+      INSERT INTO public.reactions(target_type,target_id,user_id,reaction) VALUES(split_part(target,':',1),split_part(target,':',2)::uuid,auth.uid(),'love');
+      RAISE EXCEPTION 'Reacted to something invisible: %',target;
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $test$;
+
+-- Work history: other members see it through the view, as far as its owner allows.
+RESET ROLE;
+INSERT INTO public.experiences(user_id,title,company) VALUES('f0928c00-1000-4000-8000-000000000001','Synthetic title','Synthetic company');
+SET LOCAL ROLE authenticated;
+DO $test$ BEGIN
+  IF (SELECT count(*) FROM public.public_experiences WHERE user_id='f0928c00-1000-4000-8000-000000000001')<>1 THEN RAISE EXCEPTION 'Public work history is hidden'; END IF;
+END $test$;
+RESET ROLE;
+INSERT INTO public.profile_section_visibility(user_id,section,visibility) VALUES('f0928c00-1000-4000-8000-000000000001','experience','connections');
+SET LOCAL ROLE authenticated;
+DO $test$ BEGIN
+  IF EXISTS(SELECT 1 FROM public.public_experiences WHERE user_id='f0928c00-1000-4000-8000-000000000001') THEN RAISE EXCEPTION 'Work history for connections only is visible to others'; END IF;
+END $test$;
+RESET ROLE;
 ROLLBACK;
 SELECT 'PASS: reactions notify the author once, not themselves and not across a block' AS like_notifications;

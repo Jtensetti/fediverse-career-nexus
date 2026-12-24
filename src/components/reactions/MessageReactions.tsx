@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { getReactions, toggleMessageReaction, ReactionCount } from '@/services/content/reactionsService';
+import { getReactions, toggleReaction, ReactionCount } from '@/services/content/reactionsService';
 import { REACTIONS, REACTION_CONFIG, ReactionKey } from '@/lib/reactions';
 import { supabase } from '@/lib/supabase';
 import {
@@ -23,16 +23,12 @@ import { tx } from "@/i18n/tx";
 interface MessageReactionsProps {
   messageId: string;
   isOwnMessage: boolean;
-  recipientId?: string;
-  senderId?: string;
   className?: string;
 }
 
 export default function MessageReactions({ 
   messageId, 
   isOwnMessage, 
-  recipientId,
-  senderId,
   className 
 }: MessageReactionsProps) {
   const [showPicker, setShowPicker] = useState(false);
@@ -68,12 +64,7 @@ export default function MessageReactions({
   }, [messageId, queryClient]);
 
   const toggleMutation = useMutation({
-    mutationFn: async (reaction: ReactionKey) => {
-      return await toggleMessageReaction(messageId, reaction, {
-        recipientId,
-        senderId,
-      });
-    },
+    mutationFn: (reaction: ReactionKey) => toggleReaction('message', messageId, reaction),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messageReactions', messageId] });
     },
