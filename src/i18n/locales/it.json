@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Accedi con Bluesky",
-    "linkTitle": "Collega il tuo account Bluesky",
+    "linkTitle": "Accedi a Nolto con Bluesky",
     "scope": "Nolto chiede solo di confermare quale account è il tuo. Post, follower e messaggi privati non sono sincronizzati. Inserisci la tua password con il tuo provider Bluesky.",
     "handle": "Indirizzo Bluesky",
     "continue": "Continua su Bluesky",
@@ -2255,7 +2255,8 @@
     "identityFailed": "Impossibile caricare il collegamento dell'account. Ricarica e riprova.",
     "canonicalSite": "Continua sul sito web principale di Nolto",
     "tryAgain": "Riprova",
-    "home": "Torna alla home"
+    "home": "Torna alla home",
+    "linkNote": "Questo è solo un modo per accedere. Per apparire su Bluesky, scegli «Collega a Bluesky» in «Il tuo account su altre reti»."
   },
   "visibility": {
     "whoCanSee": "Chi può vederlo?",

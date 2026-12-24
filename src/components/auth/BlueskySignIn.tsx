@@ -60,6 +60,7 @@ export default function BlueskySignIn({ link = false, showUnavailable = false }:
   if (site.protocol !== 'https:') return null;
   return <section className="space-y-3 rounded-lg border p-5">
     <h3 className="font-semibold">{t(link ? 'bluesky.linkTitle' : 'bluesky.signIn')}</h3>
+    {link && <p className="text-sm">{t('bluesky.linkNote')}</p>}
     <p className="text-sm text-muted-foreground">{t('bluesky.scope')}</p>
     {link && identity.isError ? <p role="alert" className="text-sm text-destructive">{t('bluesky.identityFailed')}</p>
       : identity.data ? <div className="space-y-2 text-sm"><p>{t('bluesky.linked')}</p><p className="break-all text-muted-foreground">{identity.data.did}</p></div>

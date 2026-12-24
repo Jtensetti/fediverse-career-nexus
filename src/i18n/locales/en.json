@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Sign in with Bluesky",
-    "linkTitle": "Link your Bluesky account",
+    "linkTitle": "Sign in to Nolto with Bluesky",
     "scope": "Nolto only asks to confirm which account is yours. Posts, follows and private messages are not synced. You enter your password with your Bluesky provider.",
     "handle": "Bluesky handle",
     "continue": "Continue to Bluesky",
@@ -2255,7 +2255,8 @@
     "identityFailed": "The account link could not be loaded. Reload and try again.",
     "canonicalSite": "Continue on Nolto’s main website",
     "tryAgain": "Try again",
-    "home": "Back to home"
+    "home": "Back to home",
+    "linkNote": "This is only a way to sign in. To appear on Bluesky, choose “Connect to Bluesky” under “Your account on other networks”."
   },
   "visibility": {
     "whoCanSee": "Who can see this?",

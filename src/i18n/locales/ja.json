@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Blueskyでログイン",
-    "linkTitle": "Blueskyアカウントをリンクする",
+    "linkTitle": "Bluesky で Nolto にログイン",
     "scope": "Noltoは、どのアカウントがあなたのものであるかを確認するよう求めるだけです。投稿、フォロー、プライベートメッセージは同期されません。パスワードはBlueskyプロバイダーで入力します。",
     "handle": "Blueskyハンドル",
     "continue": "Blueskyへ続ける",
@@ -2255,7 +2255,8 @@
     "identityFailed": "アカウントリンクを読み込めませんでした。再読み込みしてもう一度お試しください。",
     "canonicalSite": "Noltoのメインウェブサイトで続行する",
     "tryAgain": "もう一度お試しください",
-    "home": "ホームに戻る"
+    "home": "ホームに戻る",
+    "linkNote": "これはログイン方法の設定です。Bluesky に表示するには、「ほかのネットワークでのアカウント」の「Bluesky に接続」を選んでください。"
   },
   "visibility": {
     "whoCanSee": "誰がこれを見られますか？",

@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Aanmelden met Bluesky",
-    "linkTitle": "Koppel uw Bluesky-account",
+    "linkTitle": "Aanmelden bij Nolto met Bluesky",
     "scope": "Nolto vraagt alleen om bevestiging van welk account van u is. Berichten, gevolgde accounts en privéberichten worden niet gesynchroniseerd. U voert uw wachtwoord in bij uw Bluesky-provider.",
     "handle": "Bluesky-gebruikersnaam",
     "continue": "Verder naar Bluesky",
@@ -2255,7 +2255,8 @@
     "identityFailed": "De accountkoppeling kon niet worden geladen. Laad opnieuw en probeer het opnieuw.",
     "canonicalSite": "Verder op de hoofdsite van Nolto",
     "tryAgain": "Opnieuw proberen",
-    "home": "Terug naar startpagina"
+    "home": "Terug naar startpagina",
+    "linkNote": "Dit is alleen een manier om u aan te melden. Wilt u op Bluesky verschijnen, kies dan ‘Verbinden met Bluesky’ onder ‘Uw account op andere netwerken’."
   },
   "visibility": {
     "whoCanSee": "Wie kan dit zien?",

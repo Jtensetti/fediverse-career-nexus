@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Logga in med Bluesky",
-    "linkTitle": "Koppla ditt Bluesky-konto",
+    "linkTitle": "Logga in på Nolto med Bluesky",
     "scope": "Nolto ber bara att få bekräfta vilket konto som är ditt. Inlägg, följare och privata meddelanden synkas inte. Du anger ditt lösenord hos din Bluesky-leverantör.",
     "handle": "Bluesky-adress",
     "continue": "Fortsätt till Bluesky",
@@ -2255,7 +2255,8 @@
     "identityFailed": "Kontokopplingen kunde inte hämtas. Ladda om och försök igen.",
     "canonicalSite": "Fortsätt på Noltos ordinarie webbplats",
     "tryAgain": "Försök igen",
-    "home": "Till startsidan"
+    "home": "Till startsidan",
+    "linkNote": "Det här är bara ett sätt att logga in. Vill du synas på Bluesky väljer du ”Anslut till Bluesky” under ”Ditt konto på andra nätverk”."
   },
   "visibility": {
     "whoCanSee": "Vem kan se detta?",

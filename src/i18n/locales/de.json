@@ -2243,7 +2243,7 @@
   },
   "bluesky": {
     "signIn": "Mit Bluesky anmelden",
-    "linkTitle": "Ihr Bluesky-Konto verknüpfen",
+    "linkTitle": "Mit Bluesky bei Nolto anmelden",
     "scope": "Nolto fordert nur die Bestätigung an, welches Konto Ihnen gehört. Beiträge, gefolgte Konten und private Nachrichten werden nicht synchronisiert. Ihr Passwort geben Sie bei Ihrem Bluesky-Anbieter ein.",
     "handle": "Bluesky-Kennung",
     "continue": "Weiter zu Bluesky",
@@ -2255,7 +2255,8 @@
     "identityFailed": "Die Kontoverknüpfung konnte nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "canonicalSite": "Auf der Nolto-Hauptwebsite fortfahren",
     "tryAgain": "Erneut versuchen",
-    "home": "Zurück zur Startseite"
+    "home": "Zurück zur Startseite",
+    "linkNote": "Dies ist nur eine Anmeldemöglichkeit. Um auf Bluesky zu erscheinen, wählen Sie „Mit Bluesky verbinden“ unter „Ihr Konto in anderen Netzwerken“."
   },
   "visibility": {
     "whoCanSee": "Wer kann das sehen?",
