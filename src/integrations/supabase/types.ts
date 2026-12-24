@@ -5544,6 +5544,10 @@ export type Database = {
         }
         Returns: Json
       }
+      can_see_reaction_target: {
+        Args: { kind: string; target: string }
+        Returns: boolean
+      }
       can_view_connection_list: { Args: { owner_id: string }; Returns: boolean }
       can_view_own_profile_phone: {
         Args: { profile_id: string }
