@@ -76,13 +76,20 @@ Deno.test("A caller cannot choose the address that request limits count", () => 
   assert.equal(from({ "x-forwarded-for": "1.2.3.4, 9.9.9.9", "x-real-ip": "1.2.3.4" }), "9.9.9.9");
   assert.equal(from({ "x-real-ip": "1.2.3.4" }), "unknown");
   const both = { "x-forwarded-for": "1.2.3.4, 8.8.8.8", "cf-connecting-ip": "9.9.9.9" };
-  const previous = Deno.env.get("SUPABASE_URL");
+  const previous = Deno.env.get("SUPABASE_URL"), secret = "synthetic-gateway-secret-of-40-characters";
   try {
     Deno.env.set("SUPABASE_URL", "http://kong:8000");
     assert.equal(from(both), "8.8.8.8", "a self-hosted server has no Cloudflare to overwrite the header");
     Deno.env.set("SUPABASE_URL", "https://project.supabase.co");
     assert.equal(from(both), "9.9.9.9");
+    const viaGateway = { ...both, "x-client-address": "2.2.2.2" };
+    assert.equal(from({ ...viaGateway, "x-gateway-secret": secret }), "9.9.9.9", "no secret configured, nothing to trust");
+    Deno.env.set("GATEWAY_GUARD_SECRET", secret);
+    assert.equal(from({ ...viaGateway, "x-gateway-secret": secret }), "2.2.2.2");
+    assert.equal(from({ ...viaGateway, "x-gateway-secret": secret.replace("s", "x") }), "9.9.9.9");
+    assert.equal(from(viaGateway), "9.9.9.9");
   } finally {
+    Deno.env.delete("GATEWAY_GUARD_SECRET");
     if (previous === undefined) Deno.env.delete("SUPABASE_URL"); else Deno.env.set("SUPABASE_URL", previous);
   }
 });

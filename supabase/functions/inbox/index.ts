@@ -36,12 +36,6 @@ async function instanceOffense(host: string, reason: string, threshold: number) 
   if (error) console.error('Instance offense counter unavailable');
 }
 
-function logRequest(remoteHost: string, requestPath: string) {
-  const saved = db.from('federation_request_logs').insert({ remote_host: remoteHost, endpoint: 'inbox', request_path: requestPath, request_id: crypto.randomUUID() })
-    .then(({ error }) => { if (error) console.error('Failed to log federation request'); });
-  (globalThis as { EdgeRuntime?: { waitUntil(promise: PromiseLike<void>): void } }).EdgeRuntime?.waitUntil(saved);
-}
-
 /** /inbox/<username>: the actor that the address names. */
 async function namedRecipient(username: string): Promise<string> {
   const { data: profile } = check(await db.from('public_profiles').select('id').eq('username', username).maybeSingle());
@@ -288,9 +282,7 @@ Deno.serve(postHandler(async req => {
   const url = new URL(req.url);
   const path = functionPath(url, 'inbox');
   if (!path || path.length > 1) throw new HttpError(404, 'Not found');
-  const remoteHost = requestAddress(req);
-  await outboundBudget(db, 'inbox', remoteHost, 100, 10000);
-  logRequest(remoteHost, url.pathname);
+  await outboundBudget(db, 'inbox', requestAddress(req), 100, 10000);
 
   const named = path.length ? await namedRecipient(path[0]) : null;
   const { activity, body } = await readActivity(req);

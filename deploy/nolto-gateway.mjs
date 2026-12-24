@@ -192,6 +192,14 @@ export default {
       headers.delete("x-forwarded-host");
       headers.delete("x-forwarded-for");
       headers.delete("forwarded");
+      // The backend sees one shared Worker address. Vouch for the real one, so each sender gets its own request limit.
+      headers.delete("x-gateway-secret");
+      headers.delete("x-client-address");
+      const client = request.headers.get("cf-connecting-ip");
+      if (env.GATEWAY_GUARD_SECRET && client) {
+        headers.set("x-gateway-secret", env.GATEWAY_GUARD_SECRET);
+        headers.set("x-client-address", client);
+      }
       // Protocol endpoints authenticate with bearer tokens or HTTP signatures.
       // Browser cookies belong to Nolto's origin, not the Supabase upstream.
       headers.delete("cookie");

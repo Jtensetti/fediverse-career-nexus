@@ -86,6 +86,14 @@ test('gateway routes discovery and signed inbox bytes while retaining canonical 
     assert.equal(calls.at(-1).init.headers.get('authorization'),'Basic fixture');
     assert.equal(calls.at(-1).init.headers.get('x-forwarded-for'),null);
     assert.equal(await new Response(calls.at(-1).init.body).text(),'grant_type=authorization_code&code=fixture');
+    const from = headers => new Request('https://nolto.social/functions/v1/inbox',{method:'POST',body:'{}',headers});
+    const forged = {'x-client-address':'6.6.6.6','x-gateway-secret':'guess','cf-connecting-ip':'9.9.9.9'};
+    await gateway.fetch(from(forged),env);
+    assert.equal(calls.at(-1).init.headers.get('x-client-address'),null);
+    assert.equal(calls.at(-1).init.headers.get('x-gateway-secret'),null);
+    await gateway.fetch(from(forged),{...env,GATEWAY_GUARD_SECRET:'configured'});
+    assert.equal(calls.at(-1).init.headers.get('x-client-address'),'9.9.9.9');
+    assert.equal(calls.at(-1).init.headers.get('x-gateway-secret'),'configured');
     await gateway.fetch(new Request('https://nolto.social/api/v1/timelines/home?max_id=9007199254740993'),env);
     assert.equal(String(calls.at(-1).input),'https://backend.example.com/functions/v1/mastodon-api/api/v1/timelines/home?max_id=9007199254740993');
     await gateway.fetch(new Request('https://nolto.social/.well-known/oauth-authorization-server'),env);

@@ -1,3 +1,4 @@
+import { fromGateway } from './gateway-secret.ts';
 import { HttpError } from './user-auth.ts';
 
 type BudgetStore = {
@@ -20,11 +21,14 @@ export async function outboundBudget(db: BudgetStore, endpoint: string, caller: 
 }
 
 /**
- * The address a request came from, as reported by infrastructure rather than by the caller. Hosted Supabase
+ * The address a request came from, as reported by infrastructure rather than by the caller. Requests to
+ * nolto.social arrive through our gateway, which vouches for the address it saw. Otherwise: hosted Supabase
  * sits behind Cloudflare, which overwrites cf-connecting-ip; elsewhere a caller could send that header itself.
  * In x-forwarded-for only the last address counts: a caller writes the first ones, each proxy appends its peer.
  */
 export function requestAddress(req: Request): string {
+  const vouched = req.headers.get('x-client-address');
+  if (vouched && fromGateway(req, Deno.env.get('GATEWAY_GUARD_SECRET'))) return vouched.slice(0, 128);
   const hosted = Deno.env.get('SUPABASE_URL')?.endsWith('.supabase.co');
   return (hosted && req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown').slice(0, 128);
 }
