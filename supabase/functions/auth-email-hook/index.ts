@@ -1,5 +1,7 @@
 import * as React from 'npm:react@18.3.1'
-import { renderAsync } from 'npm:@react-email/components@0.0.22'
+// The renderer takes whichever react-dom is loaded; it must be the same version as React.
+import 'npm:react-dom@18.3.1'
+import { render } from 'npm:@react-email/render@2.3.2'
 import { createAuthEmailHandler } from 'npm:@lovable.dev/email-js@0.17.0'
 import { SignupEmail } from '../_shared/email-templates/signup.tsx'
 import { InviteEmail } from '../_shared/email-templates/invite.tsx'
@@ -112,7 +114,7 @@ async function handlePreview(req: Request): Promise<Response> {
   }
 
   const sampleData = SAMPLE_DATA[type] || {}
-  const html = await renderAsync(React.createElement(EmailTemplate, sampleData))
+  const html = await render(React.createElement(EmailTemplate, sampleData))
 
   return new Response(html, {
     status: 200,

@@ -11,6 +11,11 @@ export const EXCEPTIONS = {
     // (supabase/functions/_shared/atproto-fetch.ts), and Nolto's own schemas only check short form fields.
     reason: '@atproto/* requires zod 3, which has no patched release',
   },
+  // The plain-text version of account emails (auth-email-hook) is made by html-to-text, whose parser requires domutils 3.
+  // Both advisories need huge or hostile documents; the only input is Nolto's own six short templates.
+  ...Object.fromEntries(['GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr'].map(id => [id, {
+    package: 'domutils', until: '2027-03-31', reason: 'only reads our own email templates; its parser requires domutils 3',
+  }])),
 };
 
 export function unexplained(report, today, exceptions = EXCEPTIONS) {

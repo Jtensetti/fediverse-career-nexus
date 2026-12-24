@@ -9,3 +9,4 @@
 
 Never run email-producing Auth tests (signup, reset, resend or magic links) against a hosted backend with fabricated recipients. Use local Supabase with Mailpit or mocked delivery. A localhost frontend does not isolate a hosted Auth backend. Use the digest worker's authorized `{ "dryRun": true }` mode for non-sending checks, and never enable mail schedules as part of a test.
 - DSA cases live in `dsa_*` tables with no member or visitor access; all reads and writes go through the `dsa_*` database functions, and party-facing text is built only from `dsa_party_view` — reporter identity and notice text must never reach the affected side, by table, function or email.
+- Install packages with npm and commit `package-lock.json`; never commit `bun.lock`. Packages only edge functions use go in `devDependencies`. CI fails otherwise.
