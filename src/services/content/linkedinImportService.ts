@@ -456,16 +456,6 @@ export async function submitLinkedInImport(
       }
     }
     
-    // Track the import (table might not exist yet)
-    try {
-      await supabase.from('linkedin_imports' as any).insert({
-        user_id: user.id,
-        import_summary: result.imported,
-      });
-    } catch {
-      // Ignore error if table doesn't exist
-    }
-    
   } catch (error) {
     result.success = false;
     console.error('Import failed:', error);

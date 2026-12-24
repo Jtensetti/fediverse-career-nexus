@@ -197,9 +197,10 @@ export async function followStarterPack(packId: string): Promise<boolean> {
       }));
 
       // Insert follows, ignoring duplicates
-      await supabase
+      const { error } = await supabase
         .from('author_follows')
         .upsert(followRecords, { onConflict: 'follower_id,author_id', ignoreDuplicates: true });
+      if (error) throw error;
     }
 
     toast.success(tx('starterPacks.followed'));

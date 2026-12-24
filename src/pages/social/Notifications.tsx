@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { notificationText } from "@/lib/notificationText";
 import { dateLocale } from "@/lib/locale";
 import { useState, useEffect } from "react";
@@ -47,13 +48,15 @@ export default function Notifications() {
   };
 
   const handleMarkAllRead = async () => {
-    await notificationService.markAllAsRead();
+    try { await notificationService.markAllAsRead(); }
+    catch { toast.error(tx('notifications.updateFailed')); return; }
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   const handleNotificationClick = async (notification: Notification) => {
     if (!notification.read) {
-      await notificationService.markAsRead(notification.id);
+      // Opening the notification matters more than marking it.
+      await notificationService.markAsRead(notification.id).catch(error => console.error('Could not mark the notification as read', error));
       setNotifications((prev) =>
         prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n))
       );
@@ -130,7 +133,8 @@ export default function Notifications() {
 
   const handleDelete = async (e: React.MouseEvent, notificationId: string) => {
     e.stopPropagation();
-    await notificationService.deleteNotification(notificationId);
+    try { await notificationService.deleteNotification(notificationId); }
+    catch { toast.error(tx('notifications.updateFailed')); return; }
     setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
   };
 

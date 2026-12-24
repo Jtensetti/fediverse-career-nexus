@@ -152,10 +152,11 @@ const ArticleCreate = () => {
       const articleResult = await createArticle(article);
       if (articleResult) {
         if (coverImageUrl) {
-          await supabase
+          const { error } = await supabase
             .from('articles')
             .update({ cover_image_url: coverImageUrl })
             .eq('id', articleResult.id);
+          if (error) toast.error(t("articles.coverNotSaved"));
         }
         queryClient.invalidateQueries({ queryKey: ['user-articles'] });
         queryClient.invalidateQueries({ queryKey: ['articles'] });

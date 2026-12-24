@@ -137,10 +137,11 @@ const ArticleEdit = () => {
       const result = await updateArticle(id, article);
       if (result) {
         if (coverImageUrl !== originalArticle?.cover_image_url) {
-          await supabase
+          const { error } = await supabase
             .from('articles')
             .update({ cover_image_url: coverImageUrl })
             .eq('id', id);
+          if (error) toast.error(t("articles.coverNotSaved"));
         }
         queryClient.invalidateQueries({ queryKey: ['article'] });
         queryClient.invalidateQueries({ queryKey: ['articles'] });

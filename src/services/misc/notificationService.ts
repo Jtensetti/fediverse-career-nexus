@@ -98,28 +98,31 @@ export const notificationService = {
   },
 
   async markAsRead(notificationId: string): Promise<void> {
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .update({ read: true })
       .eq('id', notificationId);
+    if (error) throw error;
   },
 
   async markAllAsRead(): Promise<void> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .update({ read: true })
       .eq('recipient_id', user.id)
       .eq('read', false);
+    if (error) throw error;
   },
 
   async deleteNotification(notificationId: string): Promise<void> {
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .delete()
       .eq('id', notificationId);
+    if (error) throw error;
   },
 
   subscribeToNotifications(userId: string, callback: (notification: Notification) => void) {
