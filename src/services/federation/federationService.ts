@@ -184,15 +184,9 @@ export const getFederatedFeed = async (
 
 // Fix moderation functions to return proper response format
 export const getActorModeration = async () => {
-  try {
-    const { data, error } = await supabase.from("blocked_actors").select("*").order("created_at", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching actor moderation:", error);
-    return [];
-  }
+  const { data, error } = await supabase.from("blocked_actors").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
 };
 
 export const updateActorModeration = async (actorUrl: string, status: string, reason: string) => {
@@ -229,15 +223,9 @@ export const deleteActorModeration = async (actorUrl: string) => {
 };
 
 export const getDomainModeration = async () => {
-  try {
-    const { data, error } = await supabase.from("blocked_domains").select("*").order("created_at", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching domain moderation:", error);
-    return [];
-  }
+  const { data, error } = await supabase.from("blocked_domains").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
 };
 
 export const updateDomainModeration = async (host: string, status: string, reason: string) => {
@@ -273,28 +261,17 @@ export const deleteDomainModeration = async (host: string) => {
   }
 };
 
-export const getRateLimitedHosts = async (requestThreshold: number, timeWindow: number) => {
-  try {
-    const windowStart = new Date(Date.now() - timeWindow * 60 * 1000).toISOString();
+export interface ServerActivity {
+  host: string;
+  requests: number;
+  latest: string;
+}
 
-    const { data, error } = await supabase.rpc("get_rate_limited_hosts", {
-      window_start: windowStart,
-      request_threshold: requestThreshold,
-    });
-
-    if (error) throw error;
-
-    return {
-      success: true,
-      hosts: data || [],
-    };
-  } catch (error) {
-    console.error("Error fetching rate limited hosts:", error);
-    return {
-      success: false,
-      hosts: [],
-    };
-  }
+/** Servers that exchanged at least this many deliveries with Nolto in the last minutes. */
+export const getBusyServers = async (windowMinutes = 24 * 60, atLeast = 1): Promise<ServerActivity[]> => {
+  const { data, error } = await supabase.functions.invoke("federation-rate-limits", { body: { action: "getServers", windowMinutes, atLeast } });
+  if (error) throw error;
+  return data.servers;
 };
 
 export const getProxiedMediaUrl = (originalUrl: string): string => {

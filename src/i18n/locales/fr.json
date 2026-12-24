@@ -175,6 +175,7 @@
     "viewSource": "Voir le code source sur GitHub"
   },
   "notifications": {
+    "updateFailed": "Impossible de mettre à jour les notifications",
     "title": "Notifications",
     "markAllRead": "Marquer tout comme lu",
     "noNotifications": "Aucune notification pour l'instant",
@@ -769,6 +770,7 @@
     "viewProfile": "Voir le profil"
   },
   "articles": {
+    "coverNotSaved": "Impossible d'enregistrer l'image de couverture",
     "title": "Articles",
     "subtitle": "Découvrez les analyses des professionnels de votre réseau",
     "manage": "Gérer mes articles",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Échec de la mise à jour du paramètre de confidentialité"
   },
   "mfa": {
+    "recoveryRejectError": "Impossible de rejeter la demande.",
     "title": "Authentification à deux facteurs",
     "enabled": "Activée",
     "enabledDesc": "Votre compte est protégé par l'authentification à deux facteurs.",

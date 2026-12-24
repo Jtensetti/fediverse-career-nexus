@@ -175,6 +175,7 @@
     "viewSource": "Ver código fuente en GitHub"
   },
   "notifications": {
+    "updateFailed": "No se pudieron actualizar las notificaciones",
     "title": "Notificaciones",
     "markAllRead": "Marcar todo como leído",
     "noNotifications": "Todavía no hay notificaciones",
@@ -769,6 +770,7 @@
     "viewProfile": "Ver perfil"
   },
   "articles": {
+    "coverNotSaved": "No se pudo guardar la imagen de portada",
     "title": "Artículos",
     "subtitle": "Descubre perspectivas de profesionales de tu red",
     "manage": "Administrar mis artículos",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Error al actualizar la configuración de privacidad"
   },
   "mfa": {
+    "recoveryRejectError": "No se pudo rechazar la solicitud.",
     "title": "Autenticación de Dos factores",
     "enabled": "Activada",
     "enabledDesc": "Tu cuenta está protegida con autenticación de dos factores.",

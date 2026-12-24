@@ -1,3 +1,4 @@
+import { getBusyServers, type ServerActivity } from "@/services/federation/federationService";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,11 +48,6 @@ interface Alert {
   created_at: string | null;
 }
 
-interface ServerActivity {
-  host: string;
-  requests: number;
-}
-
 export default function AdminFederationHealth() {
   const [health, setHealth] = useState<FederationHealth | null>(null);
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
@@ -85,9 +81,7 @@ export default function AdminFederationHealth() {
         .limit(20);
       setAlerts(alertsData || []);
 
-      const { data: serverData, error: serverError } = await supabase.functions.invoke("federation-rate-limits", { body: { action: "getServers" } });
-      if (serverError) throw serverError;
-      setInstances(serverData.servers);
+      setInstances(await getBusyServers());
 
     } catch (error) {
       console.error("Error loading health data:", error);
@@ -143,10 +137,11 @@ export default function AdminFederationHealth() {
 
   const acknowledgeAlert = async (alertId: string) => {
     try {
-      await supabase
+      const { error } = await supabase
         .from("federation_alerts")
         .update({ acknowledged_at: new Date().toISOString() })
         .eq("id", alertId);
+      if (error) throw error;
       
       setAlerts(prev => prev.filter(a => a.id !== alertId));
       toast.success(tx("ui.adminFederationHealth.varningBekraftad"));

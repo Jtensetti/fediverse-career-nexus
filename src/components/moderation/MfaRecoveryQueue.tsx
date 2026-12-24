@@ -90,21 +90,13 @@ export default function MfaRecoveryQueue() {
   const reject = async (requestId: string) => {
     setBusyId(requestId);
     try {
-      const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("mfa_recovery_requests")
-        .update({
-          status: "rejected",
-          handled_by: u.user?.id ?? null,
-          handled_at: new Date().toISOString(),
-        })
-        .eq("id", requestId);
+      const { error } = await supabase.functions.invoke("admin-issue-mfa-recovery", { body: { request_id: requestId, action: "reject" } });
       if (error) throw error;
       toast.success(t("mfa.recoveryRejected"));
       qc.invalidateQueries({ queryKey: ["mfa-recovery-requests"] });
     } catch (err) {
       logger.error("Reject failed:", err);
-      toast.error(t("mfa.recoveryLinkError"));
+      toast.error(t("mfa.recoveryRejectError"));
     } finally {
       setBusyId(null);
     }

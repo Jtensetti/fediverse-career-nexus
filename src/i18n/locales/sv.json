@@ -175,6 +175,7 @@
     "viewSource": "Visa källkoden på GitHub"
   },
   "notifications": {
+    "updateFailed": "Kunde inte uppdatera notiserna",
     "title": "Notiser",
     "markAllRead": "Markera alla som lästa",
     "noNotifications": "Inga notiser ännu",
@@ -769,6 +770,7 @@
     "viewProfile": "Visa profil"
   },
   "articles": {
+    "coverNotSaved": "Omslagsbilden kunde inte sparas",
     "title": "Artiklar",
     "subtitle": "Upptäck insikter från yrkesverksamma i ditt nätverk",
     "manage": "Hantera mina artiklar",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Kunde inte uppdatera sekretessinställning"
   },
   "mfa": {
+    "recoveryRejectError": "Kunde inte avslå begäran.",
     "title": "Tvåfaktorsautentisering",
     "enabled": "Aktiverad",
     "enabledDesc": "Ditt konto skyddas med tvåfaktorsautentisering.",

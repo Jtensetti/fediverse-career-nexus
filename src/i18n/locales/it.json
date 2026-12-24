@@ -175,6 +175,7 @@
     "viewSource": "Visualizza il codice sorgente su GitHub"
   },
   "notifications": {
+    "updateFailed": "Impossibile aggiornare le notifiche",
     "title": "Notifiche",
     "markAllRead": "Segna tutte come lette",
     "noNotifications": "Nessuna notifica ancora",
@@ -769,6 +770,7 @@
     "viewProfile": "Visualizza profilo"
   },
   "articles": {
+    "coverNotSaved": "Impossibile salvare l'immagine di copertina",
     "title": "Articoli",
     "subtitle": "Scopri approfondimenti da professionisti nella tua rete",
     "manage": "Gestisci i miei articoli",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Impossibile aggiornare l'impostazione della privacy"
   },
   "mfa": {
+    "recoveryRejectError": "Impossibile rifiutare la richiesta.",
     "title": "Autenticazione a due fattori",
     "enabled": "Abilitata",
     "enabledDesc": "Il tuo account è protetto con l'autenticazione a due fattori.",

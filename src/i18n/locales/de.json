@@ -175,6 +175,7 @@
     "viewSource": "Quellcode auf GitHub ansehen"
   },
   "notifications": {
+    "updateFailed": "Benachrichtigungen konnten nicht aktualisiert werden",
     "title": "Benachrichtigungen",
     "markAllRead": "Alle als gelesen markieren",
     "noNotifications": "Noch keine Benachrichtigungen",
@@ -769,6 +770,7 @@
     "viewProfile": "Profil ansehen"
   },
   "articles": {
+    "coverNotSaved": "Das Titelbild konnte nicht gespeichert werden",
     "title": "Artikel",
     "subtitle": "Entdecken Sie Einblicke von Fachleuten in Ihrem Netzwerk",
     "manage": "Meine Artikel verwalten",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Aktualisierung der Datenschutzeinstellung fehlgeschlagen"
   },
   "mfa": {
+    "recoveryRejectError": "Die Anfrage konnte nicht abgelehnt werden.",
     "title": "Zwei-Faktor-Authentifizierung",
     "enabled": "Aktiviert",
     "enabledDesc": "Ihr Konto ist mit der Zwei-Faktor-Authentifizierung geschützt.",

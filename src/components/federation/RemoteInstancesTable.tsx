@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Ban, Check, RefreshCw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRateLimitedHosts, updateDomainModeration, getDomainModeration } from "@/services/federation/federationService";
+import { getBusyServers, updateDomainModeration, getDomainModeration, type ServerActivity } from "@/services/federation/federationService";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -19,12 +19,9 @@ import { Label } from "@/components/ui/label";
 import { tx } from "@/i18n/tx";
 type InstanceStatus = 'normal' | 'probation' | 'blocked';
 
-interface RemoteInstance {
-  remote_host: string;
-  request_count: number;
-  latest_request: string;
-  status?: InstanceStatus;
-  reason?: string;
+interface RemoteInstance extends ServerActivity {
+  status: InstanceStatus;
+  reason?: string | null;
 }
 
 interface InstanceModerationFormData {
@@ -43,9 +40,9 @@ const RemoteInstancesTable = () => {
   const [selectedInstance, setSelectedInstance] = useState<string | null>(null);
   const [selectedAction, setSelectedAction] = useState<InstanceStatus | null>(null);
 
-  const { data: rateLimitedData, isLoading: loadingRateLimited, error: rateLimitedError } = useQuery({
-    queryKey: ['rateLimitedHosts', requestThreshold, timeWindow],
-    queryFn: () => getRateLimitedHosts(requestThreshold, timeWindow)
+  const { data: servers, isLoading: loadingServers, error: serversError } = useQuery({
+    queryKey: ['busyServers', requestThreshold, timeWindow],
+    queryFn: () => getBusyServers(timeWindow, requestThreshold)
   });
 
   const { data: domainData, isLoading: loadingDomains, error: domainsError } = useQuery({
@@ -54,7 +51,10 @@ const RemoteInstancesTable = () => {
   });
 
   const updateDomainMutation = useMutation({
-    mutationFn: (data: InstanceModerationFormData) => updateDomainModeration(data.host, data.status, data.reason),
+    mutationFn: async (data: InstanceModerationFormData) => {
+      const result = await updateDomainModeration(data.host, data.status, data.reason);
+      if (!result.success) throw result.error;
+    },
     onSuccess: () => {
       toast(tx("ui.remoteInstancesTable.domanstatusUppdaterad"), { description: tx("moderation.statusUpdatedDetails", { target: selectedInstance, status: statusLabel(selectedAction || "normal") }) });
       queryClient.invalidateQueries({ queryKey: ['domainModeration'] });
@@ -71,19 +71,16 @@ const RemoteInstancesTable = () => {
     updateDomainMutation.mutate({ host: selectedInstance, status: selectedAction, reason: blockReason || tx("ui.remoteInstancesTable.rateLimitReason") });
   };
 
-  const mergedData = (): RemoteInstance[] => {
-    if (!rateLimitedData?.success || !domainData) return [];
-    return rateLimitedData.hosts.map(host => {
-      const domainInfo = domainData.find(d => d.host === host.remote_host);
-      return { ...host, status: domainInfo?.status as InstanceStatus || 'normal', reason: domainInfo?.reason };
-    });
-  };
+  const instances: RemoteInstance[] = (servers || []).map(server => {
+    const domain = domainData?.find(item => item.host === server.host);
+    return { ...server, status: domain?.status as InstanceStatus || 'normal', reason: domain?.reason };
+  });
 
-  if (rateLimitedError || domainsError) {
+  if (serversError || domainsError) {
     return (
       <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded-md">
         <h3 className="font-medium text-red-800 dark:text-red-300">{tx("ui.remoteInstancesTable.kundeInteLaddaData")}</h3>
-        <p className="text-sm text-red-700 dark:text-red-400">{(rateLimitedError || domainsError)?.toString()}</p>
+        <p className="text-sm text-red-700 dark:text-red-400">{(serversError || domainsError)?.toString()}</p>
       </div>
     );
   }
@@ -101,12 +98,12 @@ const RemoteInstancesTable = () => {
             <Input id="timeWindow" type="number" value={timeWindow} onChange={(e) => setTimeWindow(parseInt(e.target.value) || 10)} className="w-32" />
           </div>
         </div>
-        <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ['rateLimitedHosts', 'domainModeration'] })} disabled={loadingRateLimited || loadingDomains}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${(loadingRateLimited || loadingDomains) ? 'animate-spin' : ''}`} />{tx("ui.remoteInstancesTable.uppdatera")}
+        <Button variant="outline" onClick={() => { queryClient.invalidateQueries({ queryKey: ['busyServers'] }); queryClient.invalidateQueries({ queryKey: ['domainModeration'] }); }} disabled={loadingServers || loadingDomains}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${(loadingServers || loadingDomains) ? 'animate-spin' : ''}`} />{tx("ui.remoteInstancesTable.uppdatera")}
         </Button>
       </div>
 
-      {(loadingRateLimited || loadingDomains) ? (
+      {(loadingServers || loadingDomains) ? (
         <div className="space-y-3">
           <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
           <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
@@ -114,7 +111,7 @@ const RemoteInstancesTable = () => {
         </div>
       ) : (
         <>
-          {mergedData().length > 0 ? (
+          {instances.length > 0 ? (
             <div className="border rounded-md">
               <Table>
                 <TableHeader>
@@ -127,14 +124,14 @@ const RemoteInstancesTable = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {mergedData().map((instance) => (
-                    <TableRow key={instance.remote_host}>
-                      <TableCell className="font-medium">{instance.remote_host}</TableCell>
-                      <TableCell className="text-right">{instance.request_count}</TableCell>
-                      <TableCell>{new Date(instance.latest_request).toLocaleString(intlLocale())}</TableCell>
+                  {instances.map((instance) => (
+                    <TableRow key={instance.host}>
+                      <TableCell className="font-medium">{instance.host}</TableCell>
+                      <TableCell className="text-right">{instance.requests}</TableCell>
+                      <TableCell>{new Date(instance.latest).toLocaleString(intlLocale())}</TableCell>
                       <TableCell>
                         <Badge variant={instance.status === 'blocked' ? 'destructive' : instance.status === 'probation' ? 'secondary' : 'outline'}>
-                          {statusLabel(instance.status || 'normal')}
+                          {statusLabel(instance.status)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -142,14 +139,14 @@ const RemoteInstancesTable = () => {
                           {instance.status !== 'normal' && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="outline" size="sm" onClick={() => { setSelectedInstance(instance.remote_host); setSelectedAction('normal'); setBlockReason(""); }}>
+                                <Button variant="outline" size="sm" onClick={() => { setSelectedInstance(instance.host); setSelectedAction('normal'); setBlockReason(""); }}>
                                   <Check className="h-4 w-4 mr-1" />{tx("ui.remoteInstancesTable.tillat")}
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>{tx("ui.remoteInstancesTable.tillatInstans")}</AlertDialogTitle>
-                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.allowDescription", { server: instance.remote_host })}</AlertDialogDescription>
+                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.allowDescription", { server: instance.host })}</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter><AlertDialogCancel>{tx("ui.remoteInstancesTable.avbryt")}</AlertDialogCancel><AlertDialogAction onClick={handleUpdateDomain}>{tx("ui.remoteInstancesTable.bekrafta")}</AlertDialogAction></AlertDialogFooter>
                               </AlertDialogContent>
@@ -159,12 +156,12 @@ const RemoteInstancesTable = () => {
                           {instance.status !== 'probation' && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="secondary" size="sm" onClick={() => { setSelectedInstance(instance.remote_host); setSelectedAction('probation'); setBlockReason(instance.reason || ""); }}>{tx("ui.remoteInstancesTable.begransa")}</Button>
+                                <Button variant="secondary" size="sm" onClick={() => { setSelectedInstance(instance.host); setSelectedAction('probation'); setBlockReason(instance.reason || ""); }}>{tx("ui.remoteInstancesTable.begransa")}</Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>{tx("ui.remoteInstancesTable.begransaInstans")}</AlertDialogTitle>
-                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.restrictDescription", { server: instance.remote_host })}</AlertDialogDescription>
+                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.restrictDescription", { server: instance.host })}</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <div className="mb-4"><Label htmlFor="reasonInput">{tx("ui.remoteInstancesTable.anledning")}</Label><Input id="reasonInput" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} placeholder={tx("ui.remoteInstancesTable.angeEnAnledningFor")} /></div>
                                 <AlertDialogFooter><AlertDialogCancel>{tx("ui.remoteInstancesTable.avbryt")}</AlertDialogCancel><AlertDialogAction onClick={handleUpdateDomain}>{tx("ui.remoteInstancesTable.bekrafta")}</AlertDialogAction></AlertDialogFooter>
@@ -175,14 +172,14 @@ const RemoteInstancesTable = () => {
                           {instance.status !== 'blocked' && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="destructive" size="sm" onClick={() => { setSelectedInstance(instance.remote_host); setSelectedAction('blocked'); setBlockReason(instance.reason || ""); }}>
+                                <Button variant="destructive" size="sm" onClick={() => { setSelectedInstance(instance.host); setSelectedAction('blocked'); setBlockReason(instance.reason || ""); }}>
                                   <Ban className="h-4 w-4 mr-1" />{tx("ui.remoteInstancesTable.blockera")}
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>{tx("ui.remoteInstancesTable.blockeraInstans")}</AlertDialogTitle>
-                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.blockDescription", { server: instance.remote_host })}</AlertDialogDescription>
+                                  <AlertDialogDescription>{tx("ui.remoteInstancesTable.blockDescription", { server: instance.host })}</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <div className="mb-4"><Label htmlFor="reasonInput">{tx("ui.remoteInstancesTable.anledning")}</Label><Input id="reasonInput" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} placeholder={tx("ui.remoteInstancesTable.angeEnAnledningFor2")} /></div>
                                 <AlertDialogFooter><AlertDialogCancel>{tx("ui.remoteInstancesTable.avbryt")}</AlertDialogCancel><AlertDialogAction onClick={handleUpdateDomain}>{tx("ui.remoteInstancesTable.bekrafta")}</AlertDialogAction></AlertDialogFooter>

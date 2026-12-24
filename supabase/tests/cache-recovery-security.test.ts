@@ -26,8 +26,9 @@ try {
   await import("../functions/cache-manager/index.ts");
   await import("../functions/request-mfa-recovery/index.ts");
   await import("../functions/admin-issue-mfa-recovery/index.ts");
+  await import("../functions/federation-rate-limits/index.ts");
 } finally { Deno.serve = serve; Deno.env.get = envGet; }
-const [cacheHandler, recoveryHandler, issueHandler] = handlers;
+const [cacheHandler, recoveryHandler, issueHandler, activityHandler] = handlers;
 
 function post(endpoint: string, body: unknown, authorization?: string, origin = "https://untrusted.example") {
   return new Request(`${BACKEND}/functions/v1/${endpoint}`, {
@@ -43,16 +44,17 @@ type Options = {
   request?: Record<string, unknown>;
   timeout?: boolean;
   limited?: boolean;
+  rows?: Record<string, unknown[]>;
 };
 async function mocked(options: Options, run: (state: {
   cached: Record<string, unknown>[]; requests: Record<string, unknown>[]; emails: Record<string, unknown>[];
-  lookups: string[]; remoteRequests: Request[]; conflicts: (string | null)[];
+  lookups: string[]; remoteRequests: Request[]; conflicts: (string | null)[]; changes: { path: string; method: string; body: Record<string, unknown> | null }[];
 }) => Promise<void>) {
   const original = { fetch: globalThis.fetch, resolveDns: Deno.resolveDns, get: Deno.env.get,
     timeout: AbortSignal.timeout, error: console.error, log: console.log };
   const state = { cached: [] as Record<string, unknown>[], requests: [] as Record<string, unknown>[],
     emails: [] as Record<string, unknown>[], lookups: [] as string[], remoteRequests: [] as Request[],
-    conflicts: [] as (string | null)[] };
+    conflicts: [] as (string | null)[], changes: [] as { path: string; method: string; body: Record<string, unknown> | null }[] };
   Deno.env.get = (name: string) => ({ SUPABASE_URL: BACKEND, SUPABASE_ANON_KEY: "test-anon",
     SUPABASE_SERVICE_ROLE_KEY: "test-service", RESEND_API_KEY: "test-email", SITE_URL: "https://site.example",
   }[name] ?? original.get(name));
@@ -88,14 +90,25 @@ async function mocked(options: Options, run: (state: {
           return json({ id: REQUEST_ID, created_at: "2026-09-28T12:00:00Z" });
         }
         if (req.method === "GET") return json(options.request ?? {});
-        if (req.method === "PATCH") return json(null);
+        if (req.method === "PATCH") {
+          state.changes.push({ path: url.pathname + url.search, method: req.method, body: await body() });
+          return json(options.request ? [options.request] : []);
+        }
       }
       if (url.pathname === "/rest/v1/user_roles") return json([{ user_id: ADMIN }]);
       if (url.pathname.startsWith("/auth/v1/admin/users/")) {
         const id = url.pathname.split("/").at(-1);
         return json({ user: { id, email: id === FORM_USER ? FORM_EMAIL : id === CLAIMED_USER ? CLAIMED_EMAIL : "admin@example.invalid" } });
       }
-      if (url.pathname === "/rest/v1/mfa_recovery_tokens" || url.pathname === "/rest/v1/moderation_actions") return json(null);
+      if (url.pathname === "/rest/v1/mfa_recovery_tokens" || url.pathname === "/rest/v1/moderation_actions") {
+        const text = await req.text();
+        state.changes.push({ path: url.pathname + url.search, method: req.method, body: text ? JSON.parse(text) : null });
+        return json(null);
+      }
+      if (options.rows && url.pathname.slice("/rest/v1/".length) in options.rows) {
+        state.changes.push({ path: url.pathname + url.search, method: req.method, body: null });
+        return json(options.rows[url.pathname.slice("/rest/v1/".length)]);
+      }
       throw new Error(`Unexpected backend request: ${req.method} ${url.pathname}`);
     }
     if (url.href === "https://api.resend.com/emails") { state.emails.push(await body()); return json({ id: "fake-email" }); }
@@ -239,5 +252,51 @@ Deno.test("issuing recovery for a legacy anonymous request ignores the unverifie
     assert.equal(state.emails[0].to, FORM_EMAIL);
     assert.match(String(state.emails[0].html), /https:\/\/site\.example\/aterstall-mfa\?token=/);
     assert.doesNotMatch(String(state.emails[0].html), /https:\/\/untrusted\.example/);
+  });
+});
+
+const rejectRequest = (as = "test-admin") => issueHandler(post("admin-issue-mfa-recovery", { request_id: REQUEST_ID, action: "reject" }, as));
+
+Deno.test("an administrator can reject a recovery request, which also stops a link already sent, without any email", async () => {
+  await mocked({ request: { id: REQUEST_ID } }, async state => {
+    assert.equal((await rejectRequest()).status, 200);
+    const [link, change, audit] = state.changes;
+    assert.equal(link.method, "DELETE");
+    assert.ok(link.path.includes(`request_id=eq.${REQUEST_ID}`) && link.path.includes("used_at=is.null"));
+    assert.equal(change.body?.status, "rejected");
+    assert.equal(change.body?.handled_by, ADMIN);
+    assert.ok(change.path.includes("status=in."), "a finished request is not reopened");
+    assert.equal(audit.body?.type, "mfa_recovery_rejected");
+    assert.equal(state.emails.length, 0);
+  });
+});
+
+Deno.test("only administrators can reject, and an unknown request is reported", async () => {
+  await mocked({ request: { id: REQUEST_ID }, caller: FORM_USER }, async state => {
+    assert.equal((await rejectRequest()).status, 403);
+    assert.equal(state.changes.length, 0);
+  });
+  await mocked({}, async () => { assert.equal((await rejectRequest()).status, 404); });
+});
+
+Deno.test("busy servers are counted by name in both directions, over the threshold only, for administrators only", async () => {
+  const rows = {
+    federation_receipts: [
+      { actor_url: "https://busy.example/users/a", received_at: "2026-12-24T10:00:00Z" },
+      { actor_url: "https://busy.example:8443/users/b", received_at: "2026-12-24T11:00:00Z" },
+      { actor_url: "https://quiet.example/users/a", received_at: "2026-12-24T10:00:00Z" },
+      { actor_url: "not an address", received_at: "2026-12-24T10:00:00Z" }],
+    federation_deliveries: [{ inbox: "https://busy.example/inbox", delivered_at: "2026-12-24T09:00:00Z" }],
+  };
+  const ask = (body: Record<string, unknown>) => activityHandler(post("federation-rate-limits", body, "test-admin"));
+  await mocked({ rows }, async () => {
+    const response = await ask({ action: "getServers", windowMinutes: 10, atLeast: 2 });
+    assert.deepEqual((await response.json()).servers, [{ host: "busy.example", requests: 3, latest: "2026-12-24T11:00:00Z" }]);
+    assert.equal((await ask({ action: "getServers", windowMinutes: -1 })).status, 400);
+    assert.equal((await ask({ action: "clearLogs" })).status, 400);
+  });
+  await mocked({ rows, caller: FORM_USER }, async state => {
+    assert.equal((await ask({ action: "getServers" })).status, 403);
+    assert.equal(state.changes.length, 0);
   });
 });

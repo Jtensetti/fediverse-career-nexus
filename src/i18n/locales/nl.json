@@ -175,6 +175,7 @@
     "viewSource": "Bekijk broncode op GitHub"
   },
   "notifications": {
+    "updateFailed": "Meldingen konden niet worden bijgewerkt",
     "title": "Meldingen",
     "markAllRead": "Markeer alles als gelezen",
     "noNotifications": "Nog geen meldingen",
@@ -769,6 +770,7 @@
     "viewProfile": "Bekijk profiel"
   },
   "articles": {
+    "coverNotSaved": "De omslagfoto kon niet worden opgeslagen",
     "title": "Artikelen",
     "subtitle": "Ontdek inzichten van professionals in uw netwerk",
     "manage": "Mijn artikelen beheren",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Bijwerken van privacy-instelling mislukt"
   },
   "mfa": {
+    "recoveryRejectError": "Het verzoek kon niet worden afgewezen.",
     "title": "Tweefactorauthenticatie",
     "enabled": "Ingeschakeld",
     "enabledDesc": "Uw account is beschermd met tweefactorauthenticatie.",

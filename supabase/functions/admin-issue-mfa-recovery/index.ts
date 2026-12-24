@@ -1,5 +1,5 @@
 // Caller: src/components/moderation/MfaRecoveryQueue.tsx (admin only)
-// Stores the hash of a single-use token and emails the link to the user's
+// Rejects a request, or stores the hash of a single-use token and emails the link to the user's
 // REGISTERED address, never to the address in the form.
 import { HttpError, postHandler, requestBody, requireAdmin, uuid } from "../_shared/user-auth.ts";
 import { jsonResponse, serviceClient } from "../_shared/local-actor.ts";
@@ -32,7 +32,24 @@ async function findAccount(admin: ReturnType<typeof serviceClient>, request: Rec
 
 Deno.serve(postHandler(async req => {
   const caller = await requireAdmin(req);
-  const requestId = uuid((await requestBody(req, 1024)).request_id, "request_id");
+  const body = await requestBody(req, 1024);
+  const requestId = uuid(body.request_id, "request_id");
+  if (body.action === "reject") {
+    const admin = serviceClient();
+    // A link that was already sent must stop working too.
+    const { error: linkError } = await admin.from("mfa_recovery_tokens").delete().eq("request_id", requestId).is("used_at", null);
+    if (linkError) throw linkError;
+    const { data, error } = await admin.from("mfa_recovery_requests")
+      .update({ status: "rejected", handled_by: caller.id, handled_at: new Date().toISOString() })
+      .eq("id", requestId).in("status", ["pending", "in_progress"]).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new HttpError(404, "Request not found");
+    const { error: auditError } = await admin.from("moderation_actions").insert({
+      type: "mfa_recovery_rejected", moderator_id: caller.id, reason: `MFA recovery request ${requestId} rejected`,
+    });
+    if (auditError) console.error("Recovery audit entry failed", auditError.code);
+    return jsonResponse({ success: true });
+  }
   const resendKey = Deno.env.get("RESEND_API_KEY");
   if (!resendKey) throw new HttpError(503, "email_unavailable");
   const admin = serviceClient();

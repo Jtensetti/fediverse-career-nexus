@@ -175,6 +175,7 @@
     "viewSource": "GitHubでソースを表示"
   },
   "notifications": {
+    "updateFailed": "通知を更新できませんでした",
     "title": "通知",
     "markAllRead": "すべて既読にする",
     "noNotifications": "まだ通知はありません",
@@ -769,6 +770,7 @@
     "viewProfile": "プロフィールを見る"
   },
   "articles": {
+    "coverNotSaved": "カバー画像を保存できませんでした",
     "title": "記事",
     "subtitle": "ネットワーク内の人たちの知識や経験に触れてみましょう",
     "manage": "自分の記事を管理",
@@ -1333,6 +1335,7 @@
     "updateFailed": "プライバシー設定の更新に失敗しました"
   },
   "mfa": {
+    "recoveryRejectError": "リクエストを却下できませんでした。",
     "title": "二要素認証",
     "enabled": "有効",
     "enabledDesc": "アカウントは二要素認証で保護されています。",

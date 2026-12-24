@@ -175,6 +175,7 @@
     "viewSource": "View source on GitHub"
   },
   "notifications": {
+    "updateFailed": "Could not update notifications",
     "title": "Notifications",
     "markAllRead": "Mark all read",
     "noNotifications": "No notifications yet",
@@ -769,6 +770,7 @@
     "viewProfile": "View profile"
   },
   "articles": {
+    "coverNotSaved": "Could not save the cover image",
     "title": "Articles",
     "subtitle": "Discover insights from professionals in your network",
     "manage": "Manage My Articles",
@@ -1333,6 +1335,7 @@
     "updateFailed": "Failed to update privacy setting"
   },
   "mfa": {
+    "recoveryRejectError": "Could not reject the request.",
     "title": "Two-Factor Authentication",
     "enabled": "Enabled",
     "enabledDesc": "Your account is protected with two-factor authentication.",
